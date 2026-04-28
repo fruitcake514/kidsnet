@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 40" shape-rendering="crispEdges">
+  <rect width="52" height="40" fill="#00000000"/>
+
+  <!-- top highlight plane -->
+  <rect x="7" y="9" width="34" height="2" fill="#e79f95"/>
+
+  <!-- main slice -->
+  <rect x="6" y="10" width="36" height="2" fill="#c86f66"/>
+  <rect x="4" y="12" width="40" height="4" fill="#c86f66"/>
+  <rect x="3" y="16" width="42" height="6" fill="#c86f66"/>
+  <rect x="4" y="22" width="40" height="6" fill="#c86f66"/>
+  <rect x="6" y="28" width="36" height="4" fill="#c86f66"/>
+
+  <!-- bottom/right thickness (isometric shadow plane) -->
+  <rect x="6" y="32" width="36" height="2" fill="#9c4d46"/>
+  <rect x="42" y="12" width="2" height="20" fill="#9c4d46"/>
+
+  <!-- darker edge accents -->
+  <rect x="6" y="10" width="10" height="2" fill="#9c4d46"/>
+  <rect x="4" y="18" width="4" height="4" fill="#9c4d46"/>
+
+  <!-- inner marbling -->
+  <rect x="12" y="16" width="20" height="2" fill="#e79f95"/>
+  <rect x="10" y="18" width="24" height="4" fill="#e79f95"/>
+  <rect x="14" y="22" width="18" height="2" fill="#e79f95"/>
+
+  <!-- fold shadows (enhanced for depth) -->
+  <rect x="26" y="20" width="10" height="2" fill="#9c4d46"/>
+  <rect x="24" y="22" width="8" height="2" fill="#9c4d46"/>
+
+</svg>

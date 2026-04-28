@@ -1,0 +1,257 @@
+:root {
+  --ink: #17324a;
+  --sky: #b9e9ff;
+  --paper: #fffdf6;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Fredoka", "Trebuchet MS", sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 10% 20%, #fff5c7 0%, transparent 26%),
+    radial-gradient(circle at 90% 8%, #d9f6ff 0%, transparent 28%),
+    linear-gradient(180deg, var(--sky) 0%, #dcfbff 44%, #fff7dc 100%);
+}
+
+.hero { text-align: center; padding: 2.2rem 1rem 1rem; }
+.eyebrow { margin: 0; letter-spacing: 0.05em; }
+h1 {
+  margin: 0.1rem 0;
+  font-family: "Baloo 2", "Trebuchet MS", sans-serif;
+  font-size: clamp(2.6rem, 7vw, 4.2rem);
+  line-height: 1;
+}
+.subtitle { margin: 0; font-size: clamp(1rem, 2.6vw, 1.25rem); }
+
+.layout {
+  width: min(1100px, calc(100vw - 1rem));
+  margin: 0 auto;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.panel {
+  background: rgba(255, 253, 246, 0.96);
+  border: 4px solid #fff;
+  border-radius: 28px;
+  padding: 0.9rem;
+  box-shadow: 0 8px 0 #b7dff1, 0 14px 30px rgba(19, 51, 79, 0.18);
+}
+
+h2 {
+  margin: 0;
+  font-family: "Baloo 2", "Trebuchet MS", sans-serif;
+  font-size: clamp(1.45rem, 3.3vw, 2rem);
+}
+
+.hint { margin: 0.4rem 0 0.8rem; color: #375d7c; }
+
+.tabs { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+
+.tab-btn {
+  border: 0;
+  border-radius: 999px;
+  min-height: 58px;
+  padding: 0.6rem 1rem;
+  font-family: "Baloo 2", "Trebuchet MS", sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  background: linear-gradient(180deg, #ffd970 0%, #ffbf3f 100%);
+  color: #0b3558;
+  cursor: pointer;
+  box-shadow: 0 6px 0 rgba(14, 45, 76, 0.2);
+  transition: transform 120ms ease;
+}
+
+.tab-btn:hover { transform: translateY(-2px); }
+
+.tab-btn.active {
+  filter: brightness(0.9) saturate(1.05);
+  box-shadow: 0 4px 0 rgba(14, 45, 76, 0.22);
+}
+
+.tab-btn[data-category="All"] {
+  background: linear-gradient(180deg, #ffd970 0%, #ffbf3f 100%);
+}
+
+.tab-btn[data-category="Math"] {
+  background: linear-gradient(180deg, #ffc0d8 0%, #ff92bb 100%);
+}
+
+.tab-btn[data-category="Reading"] {
+  background: linear-gradient(180deg, #ffcf8e 0%, #ffae52 100%);
+}
+
+.tab-btn[data-category="Coding"] {
+  background: linear-gradient(180deg, #9ee9ff 0%, #68d2ff 100%);
+}
+
+.tab-btn[data-category="Geography"] {
+  background: linear-gradient(180deg, #a9efb0 0%, #70d47c 100%);
+}
+
+.tab-btn[data-category="Science"] {
+  background: linear-gradient(180deg, #cdbdff 0%, #a696ff 100%);
+}
+
+.tab-btn[data-category="Encyclopedia"] {
+  background: linear-gradient(180deg, #ffe1a7 0%, #ffc96a 100%);
+}
+
+.tab-btn[data-tab="games"] {
+  background: linear-gradient(180deg, #9bf0e8 0%, #63d8cb 100%);
+}
+
+.category-nav {
+  display: flex;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  margin: 0 0 0.8rem;
+}
+
+.category-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.45rem 0.85rem;
+  font-family: "Baloo 2", "Trebuchet MS", sans-serif;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #0f4166;
+  background: #ffd0e2;
+  box-shadow: 0 4px 0 rgba(14, 45, 76, 0.16);
+  cursor: pointer;
+}
+
+.category-btn.active { background: #9fe5ff; }
+
+.module-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.8rem;
+}
+
+.module-card {
+  border: 0;
+  border-radius: 20px;
+  padding: 0.7rem;
+  text-align: left;
+  background: #d7f2ff;
+  color: #113551;
+  box-shadow: 0 6px 0 rgba(14, 45, 76, 0.14);
+  cursor: pointer;
+}
+
+.module-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  background: #fff;
+}
+
+.module-title {
+  margin: 0.45rem 0 0;
+  font-family: "Baloo 2", "Trebuchet MS", sans-serif;
+  font-size: 1.2rem;
+}
+
+.module-desc { margin: 0.2rem 0 0; font-size: 0.92rem; }
+
+.reader {
+  position: fixed;
+  inset: 0.8rem;
+  width: auto;
+  margin: 0;
+  background: rgba(255, 255, 255, 0.96);
+  border: 4px solid #fff;
+  border-radius: 24px;
+  box-shadow: 0 8px 0 #b7dff1, 0 14px 30px rgba(19, 51, 79, 0.18);
+  overflow: hidden;
+  z-index: 30;
+}
+
+.reader-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem;
+  background: #eaf6ff;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.reader-title {
+  margin: 0;
+  font-family: "Baloo 2", "Trebuchet MS", sans-serif;
+  font-size: 1.16rem;
+}
+
+.close-reader {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.42rem 0.9rem;
+  background: #ffbe40;
+  color: #103b5d;
+  font-family: "Baloo 2", "Trebuchet MS", sans-serif;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reader-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+#contentFrame {
+  width: 100%;
+  height: calc(100vh - 7rem);
+  border: 0;
+  background: #fff;
+}
+
+.epub-mount {
+  width: 100%;
+  height: calc(100vh - 7rem);
+  background: #fff;
+}
+
+body.modal-open {
+  overflow: hidden;
+}
+
+#html5Grid {
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+}
+
+#html5Grid .module-card {
+  min-height: 240px;
+}
+
+#html5Grid .module-thumb {
+  aspect-ratio: 1 / 1;
+}
+
+#html5Grid .module-title {
+  text-align: center;
+  margin-top: 0.55rem;
+}
+
+#html5Grid .module-desc {
+  display: none;
+}
+
+.hidden { display: none; }
+
+@media (max-width: 560px) {
+  .layout { width: min(1100px, calc(100vw - 0.6rem)); }
+  .reader { inset: 0.35rem; }
+  #contentFrame,
+  .epub-mount { height: calc(100vh - 6.5rem); }
+}

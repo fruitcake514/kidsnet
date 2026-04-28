@@ -1,0 +1,16 @@
+[
+  {
+    "title": "Vikidia!",
+    "category": "Encyclopedia",
+    "description": "The encyclopedia for 8 to 13-year-olds that anyone can improve.",
+    "path": "/viewer#vikidia_en_all_maxi_2023-09",
+    "thumbnail": "/assets/wikipedia-thumb.svg"
+  },
+  {
+    "title": "Bookdash",
+    "category": "Reading",
+    "description": "150+ Picture Books.",
+    "path": "/viewer#booksdash_en_all_2024-06",
+    "thumbnail": "/assets/maps-thumb.svg"
+  }
+]

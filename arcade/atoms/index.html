@@ -1,0 +1,222 @@
+<!DOCTYPE html><html class="no-js" lang="en"><head>
+    <meta charset="utf-8">
+    <meta http-equiv="x-ua-compatible" content="ie=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="author" content="Allex Lima, Daniel Bispo, Paulo Moraes, Renan Barroncas e Rebecca Freire">
+    <meta name="distribution" content="Private">
+    <meta name="rating" content="WebSite">
+    <meta name="theme-color" content="#1c3355">
+
+    <meta property="og:url" content="http://atomsgame.github.io/">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="AtomsGame - The Periodic Table Saga">
+    <meta property="og:description" content="A game developed to help children improve their chemistry skills! Let's play? =D">
+    <meta property="og:image" content="http://atomsgame.github.io/img/GameScreen.jpg">
+
+    <meta name="description" content="A game developed with JavaScript that can help children improve their chemistry skills!">
+    <title>Atoms Game - The Periodic Table Saga</title>
+    <link rel="icon" sizes="44x44" href="images/logo.png">
+    <link rel="stylesheet" href="css/foundation.css">
+    <link rel="stylesheet" href="css/foundation-icons.css">
+    <link rel="stylesheet" href="css/app.css">
+    <script id="facebook-jssdk" src="js/sdk.js#xfbml=1&version=v2.7&appId=1481612788799008"></script><script async="" src="js/analytics.js"></script><script src="js/effects.js"></script>
+</head>
+<body>
+
+<script>
+    (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
+                (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
+            m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
+    })(window,document,'script','https://www.google-analytics.com/analytics.js','ga');
+
+    ga('create', 'UA-82080025-1', 'auto');
+    ga('send', 'pageview');
+
+</script>
+
+<div id="fb-root"></div>
+<script>(function(d, s, id) {
+    var js, fjs = d.getElementsByTagName(s)[0];
+    if (d.getElementById(id)) return;
+    js = d.createElement(s); js.id = id;
+    js.src = "//connect.facebook.net/en_US/sdk.js#xfbml=1&version=v2.7&appId=1481612788799008";
+    fjs.parentNode.insertBefore(js, fjs);
+}(document, 'script', 'facebook-jssdk'));</script>
+
+<section class="page secHome" id="home" data-magellan-target="home">
+
+    <div id="MainMenu" data-sticky-container="">
+
+        <div id="header-bar" data-sticky="" data-sticky-on="small">
+            <div class="title-bar" data-responsive-toggle="top-bar" data-hide-for="medium">
+                <button class="menu-icon" type="button" data-toggle=""></button>
+                <div class="title-bar-title"></div>
+            </div>
+
+            <div class="top-bar">
+                <div id="top-bar" class="top-bar-left">
+                    <ul class="menu" data-magellan="">
+                        <li><a href="#home">Home</a></li>
+                        <li><a href="#playit">Play it</a></li>
+                        <li><a href="#team">Team</a></li>
+                        <li><a href="#about">About</a></li>
+                        <!---li><a href="#research">Research</a></li--->
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="logo" class="row hide-for-landscape">
+        <div class="small-12 columns">
+            <img src="images/logo.png" alt="AtomsGame">
+        </div>
+    </div>
+
+</section>
+
+<section class="page secPlayIt" id="playit" data-magellan-target="playit">
+
+    <div class="justcell show-for-portrait">
+        <img src="images/landscapemode.png">
+        <h4>This game is optimized for landscape mode :)</h4>
+        <p><br>For the best experience, we recommend using Google Chrome on a <b>desktop computer</b>.</p>
+    </div>
+
+    <div class="row hide-for-portrait">
+        <!-- SoundTrack -->
+        <audio id="intro" src="media/intro.mp3" preload=""></audio>
+        <audio id="background" src="media/minecraft_just_jump.mp3" preload="" loop=""></audio>
+        <audio id="explosion" src="media/boom.mp3" preload=""></audio>
+        <audio id="up" src="media/up.mp3" preload=""></audio>
+        <audio id="lose" src="media/lose.mp3" preload=""></audio>
+
+        <div class="large-12 large-centered large-text-center">
+            <div id="gamePlay"></div>
+        </div>
+    </div>
+</section>
+
+<section class="page secTeam" id="team" data-magellan-target="team">
+    <div class="row text-center people-team">
+        <div class="small-12 medium-6 large-4 columns">
+            <figure>
+                <img src="images/allex.jpg">
+                <h4>Allex Lima</h4>
+                <ul>
+                    <li title="Github"><a href="https://github.com/allexlima" target="_blank"><i class="fi-social-github"></i></a></li>
+                    <li title="Linkedin"><a href="https://www.linkedin.com/in/limaallex" target="_blank"><i class="fi-social-linkedin"></i></a></li>
+                    <li title="GooglePlus"><a href="https://plus.google.com/+AllexLimaEng" target="_blank"><i class="fi-social-google-plus"></i></a></li>
+                    <li title="Website"><a href="http://www.allexlima.com/" target="_blank"><i class="fi-web"></i></a></li>
+                </ul>
+            </figure>
+        </div>
+        <div class="small-12 medium-6 large-4 columns">
+            <figure>
+                <img src="images/pauloigor.jpg">
+                <h4>Paulo Igor Moraes</h4>
+                <ul>
+                    <li title="Github"><a href="https://github.com/pauloigormoraes" target="_blank"><i class="fi-social-github"></i></a></li>
+                    <li title="Linkedin"><a href="https://www.linkedin.com/in/pauloigormoraes" target="_blank"><i class="fi-social-linkedin"></i></a></li>
+                    <li title="GooglePlus"><a href="https://plus.google.com/103710949455212354504/posts" target="_blank"><i class="fi-social-google-plus"></i></a></li>
+                    <li title="Website"><a href="http://pauloigormoraes.com/" target="_blank"><i class="fi-web"></i></a></li>
+                </ul>
+            </figure>
+        </div>
+        <div class="small-12 medium-6 large-4 columns">
+            <figure>
+                <img src="images/daniel.jpg">
+                <h4>Daniel Bispo</h4>
+                <ul>
+                    <ul>
+                        <li title="Github"><a href="https://github.com/danielbispov" target="_blank"><i class="fi-social-github"></i></a></li>
+                        <li title="Linkedin"><a href="https://www.linkedin.com/in/danielbispov" target="_blank"><i class="fi-social-linkedin"></i></a></li>
+                        <li title="GooglePlus"><a href="https://plus.google.com/100774809917341191620/posts" target="_blank"><i class="fi-social-google-plus"></i></a></li>
+                        <li title="Website"><a href="http://buscatextual.cnpq.br/buscatextual/visualizacv.do?id=K8477631J3" target="_blank"><i class="fi-web"></i></a></li>
+                    </ul>
+                </ul>
+            </figure>
+        </div>
+        <div class="small-12 medium-6 large-4 columns">
+            <figure>
+                <img src="images/renan.jpg">
+                <h4>Renan Barroncas</h4>
+                <ul>
+                    <li title="Github"><a href="https://github.com/renanbarroncas" target="_blank"><i class="fi-social-github"></i></a></li>
+                    <li title="Linkedin"><a href="https://www.linkedin.com/in/danielbispov" target="_blank"><i class="fi-social-linkedin"></i></a></li>
+                    <li title="GooglePlus"><a href="https://plus.google.com/+RenanBarroncas/posts" target="_blank"><i class="fi-social-google-plus"></i></a></li>
+                </ul>
+            </figure>
+        </div>
+        <div class="small-12 medium-6 large-4 columns end">
+            <figure>
+                <img src="images/drrebecca.jpg">
+                <h4>Rebecca Freire, Ph.D.</h4>
+                <ul>
+                    <li title="Linkedin"><a href="https://br.linkedin.com/in/rebecca-freire-039a8166/en" target="_blank"><i class="fi-social-linkedin"></i></a></li>
+                    <li title="GooglePlus"><a href="https://plus.google.com/101452952859946807269/posts" target="_blank"><i class="fi-social-google-plus"></i></a></li>
+                    <li title="Website"><a href="http://buscatextual.cnpq.br/buscatextual/visualizacv.do?id=K4767082U3" target="_blank"><i class="fi-web"></i></a></li>
+                </ul>
+            </figure>
+        </div>
+    </div>
+</section>
+
+<section class="page secAbout" id="about" data-magellan-target="about">
+    <div class="aboutit">
+        <div class="row text-center items-po">
+            <div class="small-12 medium-4 large-4 columns">
+                <figure>
+                    <img src="images/abacus.png">
+                </figure>
+                <h4>Play it</h4>
+            </div>
+            <div class="small-12 medium-4 large-4 columns">
+                <figure>
+                    <img src="images/science.png">
+                </figure>
+                <h4>Discover</h4>
+            </div>
+            <div class="small-12 medium-4 large-4 columns">
+                <figure>
+                    <img src="images/book.png">
+                </figure>
+                <h4>Learn</h4>
+            </div>
+        </div>
+        <div class="row text-justify textAbout">
+             Atoms Game is an educational game developed with JavaScript and HTML5, designed to help children and teenagers learn the Periodic Table of Elements. This project was presented at the National Institute of Amazonian Research (INPA) to teachers and students from public schools in Manaus, Brazil.
+            The team aims to expand the game to further contribute to chemistry education through engaging digital experiences for children.
+            <div class="text-center" style="margin-top: 1.5em">
+                <h5>Join us on this journey!</h5>
+                <!-- Place this tag where you want the button to render. -->
+                <a class="github-button" href="https://github.com/AtomsGame" data-style="mega" aria-label="Follow @AtomsGame on GitHub">Follow @AtomsGame</a>
+                <!-- Place this tag where you want the button to render. -->
+                <a class="github-button" href="https://github.com/AtomsGame/AtomsGame" data-icon="octicon-eye" data-style="mega" aria-label="Watch AtomsGame/AtomsGame on GitHub">Watch</a>
+                <!-- Place this tag where you want the button to render. -->
+                <a class="github-button" href="https://github.com/AtomsGame/AtomsGame/fork" data-icon="octicon-repo-forked" data-style="mega" aria-label="Fork AtomsGame/AtomsGame on GitHub">Fork</a>
+                <br>
+                <div class="fb-share-button" data-href="https://atomsgame.github.io/" data-layout="button" data-size="large" data-mobile-iframe="true"><a class="fb-xfbml-parse-ignore" target="_blank" href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fatomsgame.github.io%2F&src=sdkpreparse">Share</a></div>
+            </div>
+        </div>
+    </div>
+</section>
+<!--section class="page secResearch" id="research" data-magellan-target="research"></section-->
+
+<footer>
+    <p>AtomsGame 2016 © All rights reserved.</p>
+    <span>UniNorte Laureate - Computation Department</span>
+</footer>
+
+<script src="js/jquery.js"></script>
+<script src="js/what-input.js"></script>
+<script src="js/foundation.js"></script>
+<script src="js/app.js"></script>
+<script src="js/periodic_table.js"></script>
+<script src="js/engine.js"></script>
+<script async="" defer="" src="js/buttons.js"></script>
+
+
+
+</body></html>

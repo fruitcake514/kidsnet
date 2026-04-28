@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <rect width="320" height="200" rx="20" fill="#d9ffd5"/>
+  <path d="M44 150L96 58L150 122L204 50L276 150Z" fill="#6ecf75"/>
+  <circle cx="98" cy="80" r="16" fill="#ffd36e"/>
+  <rect x="36" y="28" width="104" height="20" rx="10" fill="#ffffff"/>
+  <text x="160" y="176" text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-size="20" fill="#1d5b28">Offline Maps</text>
+</svg>

@@ -1,0 +1,21 @@
+services:
+  kidsnet:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kidsnet
+    restart: unless-stopped
+    ports:
+      - "3131:3131"
+    environment:
+      NODE_ENV: "production"
+      HOST: "0.0.0.0"
+      PORT: "3131"
+      KIWIX_BASE: "http://192.168.1.5:9999"
+      ARCADE_DIR: "/data/arcade"
+      ASSETS_DIR: "/data/assets"
+      ZIM_CONFIG_PATH: "/data/zim-modules.json"
+    volumes:
+      - ./arcade:/data/arcade:ro
+      - ./assets:/data/assets:ro
+      - ./zim-modules.json:/data/zim-modules.json:ro

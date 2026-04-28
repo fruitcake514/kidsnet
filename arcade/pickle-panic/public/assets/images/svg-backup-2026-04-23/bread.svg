@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+    <!-- base crumb -->
+    <rect width="128" height="32" fill="#f2c97d"/>
+
+    <!-- top crust -->
+    <rect x="0" y="0" width="32" height="4" fill="#c68642"/>
+    <rect x="0" y="0" width="32" height="2" fill="#8b5a2b"/>
+
+    <!-- bottom crust -->
+    <rect x="0" y="28" width="32" height="4" fill="#c68642"/>
+    <rect x="0" y="30" width="32" height="2" fill="#8b5a2b"/>
+
+    <!-- subtle side crust hints (tile-safe) -->
+    <rect x="0" y="8" width="2" height="16" fill="#d9a35f"/>
+    <rect x="30" y="8" width="2" height="16" fill="#d9a35f"/>
+
+    <!-- highlight clusters (crumb pores catching light) -->
+    <rect x="6" y="8" width="2" height="2" fill="#ffe2a8"/>
+    <rect x="14" y="12" width="2" height="2" fill="#ffe2a8"/>
+    <rect x="22" y="8" width="2" height="2" fill="#ffe2a8"/>
+    <rect x="28" y="12" width="2" height="2" fill="#ffe2a8"/>
+
+    <!-- crumb texture (pores) -->
+    <rect x="4" y="18" width="2" height="2" fill="#e0b97a"/>
+    <rect x="10" y="22" width="2" height="2" fill="#e0b97a"/>
+    <rect x="18" y="18" width="2" height="2" fill="#e0b97a"/>
+    <rect x="26" y="22" width="2" height="2" fill="#e0b97a"/>
+
+    <!-- darker pores for depth -->
+    <rect x="8" y="16" width="2" height="2" fill="#c68642"/>
+    <rect x="16" y="20" width="2" height="2" fill="#c68642"/>
+    <rect x="24" y="16" width="2" height="2" fill="#c68642"/>
+
+    <!-- light dithering -->
+    <rect x="2" y="14" width="2" height="2" fill="#d9a35f"/>
+    <rect x="12" y="16" width="2" height="2" fill="#d9a35f"/>
+    <rect x="20" y="14" width="2" height="2" fill="#d9a35f"/>
+    <rect x="30" y="16" width="2" height="2" fill="#d9a35f"/>
+</svg>
