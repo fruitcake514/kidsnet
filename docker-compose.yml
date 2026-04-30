@@ -1,8 +1,7 @@
 services:
   kidsnet:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: https://github.com/fruitcake514/kidsnet.git
     container_name: kidsnet
     restart: unless-stopped
     ports:
@@ -11,7 +10,7 @@ services:
       NODE_ENV: "production"
       HOST: "0.0.0.0"
       PORT: "3131"
-      KIWIX_BASE: "http://192.168.1.5:9999"
+      KIWIX_BASE: "http://0.0.0.0:9999"
       ARCADE_DIR: "/data/arcade"
       ASSETS_DIR: "/data/assets"
       ZIM_CONFIG_PATH: "/data/zim-modules.json"
