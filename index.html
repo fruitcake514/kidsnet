@@ -3,67 +3,135 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KidsNet Offline Hub</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Fredoka:wght@400;500;700&display=swap" rel="stylesheet">
+  <title>KidsNet - Offline Fun & Learning</title>
+  <meta name="description" content="KidsNet is a safe, offline place for kids to play games and explore learning.">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="bg-decor" aria-hidden="true">
+    <span class="bubble b1"></span>
+    <span class="bubble b2"></span>
+    <span class="bubble b3"></span>
+    <span class="bubble b4"></span>
+    <span class="star s1">✦</span>
+    <span class="star s2">★</span>
+    <span class="star s3">✦</span>
+  </div>
+
   <header class="hero">
-    <p class="eyebrow">Offline + Local</p>
-    <h1>KidsNet</h1>
-    <p class="subtitle">Play games, explore learning worlds, and read safely.</p>
+    <div class="hero-inner">
+      <div class="hero-badge">
+        <span class="badge-dot"></span>
+        <span>Safe • Offline • Just for Kids</span>
+      </div>
+      <h1>
+        <span class="logo-word logo-kids">Kids</span><span class="logo-word logo-net">Net</span>
+      </h1>
+      <p class="subtitle">A magical place to learn, read, and play!</p>
+      <div class="hero-mascot" aria-hidden="true">
+        <img src="/assets/images/hero-books.jpg" alt="" class="hero-photo">
+        <div class="hero-photo-overlay">
+          <span class="mascot-emoji">🪄</span>
+          <span class="mascot-text">Pick an adventure!</span>
+        </div>
+      </div>
+    </div>
   </header>
 
   <main class="layout">
-    <section class="panel">
+    <section class="panel nav-panel">
+      <div class="panel-header">
+        <h2 class="panel-title"><span class="title-icon">🧭</span> Explore</h2>
+        <p class="hint">Tap a button to choose what you want to do.</p>
+      </div>
       <nav class="tabs" aria-label="Main sections">
-        <button class="tab-btn active" data-tab="learn" data-category="All" type="button">Learn</button>
-        <button class="tab-btn" data-tab="learn" data-category="Math" type="button">Math</button>
-        <button class="tab-btn" data-tab="learn" data-category="Reading" type="button">Reading</button>
-        <button class="tab-btn" data-tab="learn" data-category="Coding" type="button">Coding</button>
-        <button class="tab-btn" data-tab="learn" data-category="Geography" type="button">Geography</button>
-        <button class="tab-btn" data-tab="learn" data-category="Science" type="button">Science</button>
-        <button class="tab-btn" data-tab="learn" data-category="Encyclopedia" type="button">Encyclopedia</button>
-        <button class="tab-btn" data-tab="games" type="button">Games</button>
+        <button class="tab-btn active" data-tab="learn" data-category="All" type="button">
+          <span class="tab-icon">🌟</span><span class="tab-label">All</span>
+        </button>
+        <button class="tab-btn" data-tab="learn" data-category="Math" type="button">
+          <span class="tab-icon">🔢</span><span class="tab-label">Math</span>
+        </button>
+        <button class="tab-btn" data-tab="learn" data-category="Reading" type="button">
+          <span class="tab-icon">📚</span><span class="tab-label">Reading</span>
+        </button>
+        <button class="tab-btn" data-tab="learn" data-category="Coding" type="button">
+          <span class="tab-icon">💻</span><span class="tab-label">Coding</span>
+        </button>
+        <button class="tab-btn" data-tab="learn" data-category="Geography" type="button">
+          <span class="tab-icon">🌍</span><span class="tab-label">Geography</span>
+        </button>
+        <button class="tab-btn" data-tab="learn" data-category="Science" type="button">
+          <span class="tab-icon">🔬</span><span class="tab-label">Science</span>
+        </button>
+        <button class="tab-btn" data-tab="learn" data-category="Encyclopedia" type="button">
+          <span class="tab-icon">🧠</span><span class="tab-label">Encyclopedia</span>
+        </button>
+        <button class="tab-btn tab-btn-games" data-tab="games" type="button">
+          <span class="tab-icon">🎮</span><span class="tab-label">Games</span>
+        </button>
       </nav>
     </section>
 
     <section class="panel" id="learnTab">
-      <h2>Learning Library</h2>
-      <p class="hint">Local OpenZIM modules served by your own Kiwix instance.</p>
-      <div id="libraryGrid" class="module-grid"></div>
+      <div class="panel-header panel-header-row">
+        <div>
+          <h2 class="panel-title"><span class="title-icon">📖</span> Learning Library</h2>
+          <p class="hint" id="learnHint">Pick something fun to learn about!</p>
+        </div>
+        <div class="category-pill" id="categoryPill">Showing: All</div>
+      </div>
+      <div id="libraryGrid" class="module-grid" aria-live="polite"></div>
     </section>
 
     <section class="panel hidden" id="gamesTab">
-      <h2>Games Zone</h2>
-      <p class="hint">Play local HTML5 games from <code>/arcade/game-folder</code>.</p>
-      <div id="html5Grid" class="module-grid"></div>
+      <div class="panel-header panel-header-row">
+        <div>
+          <h2 class="panel-title"><span class="title-icon">🕹️</span> Games Zone</h2>
+          <p class="hint">Play games right here on this computer. No internet needed!</p>
+        </div>
+        <div class="category-pill games-pill">Let's Play!</div>
+      </div>
+      <div id="html5Grid" class="module-grid games-grid" aria-live="polite"></div>
     </section>
   </main>
 
-  <section id="framePanel" class="reader hidden" aria-label="Embedded content">
+  <footer class="footer">
+    <p><span class="footer-sparkle">✨</span> KidsNet runs on this computer only. Safe and offline. <span class="footer-sparkle">✨</span></p>
+  </footer>
+
+  <section id="framePanel" class="reader hidden" aria-label="Content viewer" role="dialog" aria-modal="true">
     <div class="reader-topbar">
-      <p id="frameTitle" class="reader-title">Now Loading</p>
-      <button id="closeFramePanel" class="close-reader" type="button">Close</button>
+      <div class="reader-title-wrap">
+        <span class="reader-icon">🪄</span>
+        <p id="frameTitle" class="reader-title">Now Loading</p>
+      </div>
+      <div class="reader-actions">
+        <button id="openFrameNewTab" class="btn-secondary" type="button" title="Open in a new tab">Open Big</button>
+        <button id="closeFramePanel" class="close-reader" type="button">Close ✕</button>
+      </div>
     </div>
-    <iframe id="contentFrame" title="KidsNet Content Frame"></iframe>
+    <div class="frame-wrap">
+      <iframe id="contentFrame" title="KidsNet Content" loading="lazy"></iframe>
+    </div>
   </section>
 
-  <section id="epubPanel" class="reader hidden" aria-label="EPUB reader panel">
+  <section id="epubPanel" class="reader hidden" aria-label="Book reader" role="dialog" aria-modal="true">
     <div class="reader-topbar">
-      <p id="epubTitle" class="reader-title">EPUB Reader</p>
+      <div class="reader-title-wrap">
+        <span class="reader-icon">📚</span>
+        <p id="epubTitle" class="reader-title">Book Reader</p>
+      </div>
       <div class="reader-actions">
-        <button id="epubPrev" class="close-reader" type="button">Back</button>
-        <button id="epubNext" class="close-reader" type="button">Next</button>
-        <button id="closeEpubPanel" class="close-reader" type="button">Close</button>
+        <button id="epubPrev" class="btn-secondary" type="button">◀ Back</button>
+        <button id="epubNext" class="btn-secondary" type="button">Next ▶</button>
+        <button id="closeEpubPanel" class="close-reader" type="button">Close ✕</button>
       </div>
     </div>
     <div id="epubMount" class="epub-mount"></div>
   </section>
 
-  <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
+  <script src="/assets/vendor/epub.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

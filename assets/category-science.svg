@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#d9d0ff"/><stop offset="100%" stop-color="#c9f3ff"/></linearGradient></defs>
+  <rect width="800" height="500" rx="40" fill="url(#g)"/>
+  <g transform="translate(400 250)">
+    <ellipse cx="0" cy="0" rx="210" ry="80" fill="none" stroke="#7c6cff" stroke-width="10"/>
+    <ellipse cx="0" cy="0" rx="210" ry="80" fill="none" stroke="#66cfff" stroke-width="10" transform="rotate(60)"/>
+    <ellipse cx="0" cy="0" rx="210" ry="80" fill="none" stroke="#ff9ecf" stroke-width="10" transform="rotate(120)"/>
+    <circle cx="0" cy="0" r="48" fill="#ffd86b" stroke="#ffb300" stroke-width="8"/>
+    <circle cx="210" cy="0" r="22" fill="#7ee6c8"/>
+    <circle cx="-105" cy="-70" r="22" fill="#ff9ecf"/>
+    <circle cx="-105" cy="70" r="22" fill="#7dd3fc"/>
+  </g>
+  <text x="400" y="455" font-family="Arial Rounded MT Bold, Trebuchet MS, sans-serif" font-size="44" font-weight="700" fill="#5a4aa8" text-anchor="middle">Science Fun</text>
+</svg>

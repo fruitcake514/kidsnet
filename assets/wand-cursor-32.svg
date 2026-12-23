@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="stick" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f7d77a"/>
+      <stop offset="50%" stop-color="#d4a017"/>
+      <stop offset="100%" stop-color="#8a5a12"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="35%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#fff9c4"/>
+      <stop offset="60%" stop-color="#ffd54f"/>
+      <stop offset="100%" stop-color="#ffb300"/>
+    </radialGradient>
+  </defs>
+  <rect x="18" y="18" width="8" height="42" rx="3" transform="rotate(-35 22 39)" fill="url(#stick)" stroke="#7a4a10" stroke-width="1"/>
+  <g transform="translate(14,10)">
+    <polygon points="10,0 12.5,7 20,7.5 14,12.2 16.2,20 10,15.2 3.8,20 6,12.2 0,7.5 7.5,7" fill="url(#glow)" stroke="#ff9800" stroke-width="1" stroke-linejoin="round"/>
+    <circle cx="10" cy="10" r="3" fill="#fffde7" opacity="0.9"/>
+  </g>
+  <g fill="#fff59d">
+    <circle cx="6" cy="18" r="1.5" fill="#fff9c4"/>
+    <circle cx="34" cy="28" r="1.2" fill="#ffe082"/>
+  </g>
+</svg>

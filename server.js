@@ -1,35 +1,96 @@
+/**
+ * KidsNet server
+ * - Serves the KidsNet UI
+ * - Serves local HTML5 games from /arcade
+ * - Exposes a small library API based on zim-modules.json
+ * - Proxies EPUB files from the configured Kiwix origin so they open inline
+ *
+ * Designed for fully-offline / LAN use on a trusted network.
+ */
 const fs = require("fs");
 const path = require("path");
 const express = require("express");
 
 const app = express();
-const PORT = Number(process.env.PORT || 3131);
+
+const PORT = Number.parseInt(process.env.PORT || "3131", 10);
 const HOST = process.env.HOST || "0.0.0.0";
-const KIWIX_BASE = process.env.KIWIX_BASE || "http://127.0.0.1:9999";
+const KIWIX_BASE = (process.env.KIWIX_BASE || "http://127.0.0.1:9999").replace(/\/+$/, "");
 
 const ROOT = __dirname;
 const ARCADE_DIR = process.env.ARCADE_DIR || path.join(ROOT, "arcade");
 const ASSETS_DIR = process.env.ASSETS_DIR || path.join(ROOT, "assets");
 const ZIM_CONFIG_PATH = process.env.ZIM_CONFIG_PATH || path.join(ROOT, "zim-modules.json");
-const KIWIX_ORIGIN = new URL(KIWIX_BASE).origin;
+
+let KIWIX_ORIGIN = null;
+try {
+  KIWIX_ORIGIN = new URL(KIWIX_BASE).origin;
+} catch (_error) {
+  console.warn(`[kidsnet] Invalid KIWIX_BASE "${KIWIX_BASE}". EPUB proxy will be disabled.`);
+}
+
+app.disable("x-powered-by");
 
 function safeReadJson(filePath, fallback) {
   try {
-    return JSON.parse(fs.readFileSync(filePath, "utf8"));
+    const raw = fs.readFileSync(filePath, "utf8");
+    return JSON.parse(raw);
   } catch (_error) {
     return fallback;
   }
 }
 
+function safeTitleFromSlug(slug) {
+  return slug
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (m) => m.toUpperCase());
+}
+
 function listDirectories(dirPath) {
-  if (!fs.existsSync(dirPath)) {
+  try {
+    if (!fs.existsSync(dirPath)) return [];
+    return fs
+      .readdirSync(dirPath, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort((a, b) => a.localeCompare(b));
+  } catch (_error) {
     return [];
   }
+}
 
-  return fs
-    .readdirSync(dirPath, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name);
+function fileExists(filePath) {
+  try {
+    return fs.existsSync(filePath) && fs.statSync(filePath).isFile();
+  } catch (_error) {
+    return false;
+  }
+}
+
+function pickGameThumbnail(slug, config) {
+  if (config && typeof config.thumbnail === "string" && config.thumbnail.trim()) {
+    return config.thumbnail.trim();
+  }
+
+  const candidates = ["thumb.jpg", "thumb.jpeg", "thumb.png", "thumb.webp", "thumbnail.jpg", "thumbnail.png"];
+  for (const name of candidates) {
+    if (fileExists(path.join(ARCADE_DIR, slug, name))) {
+      return `/arcade/${encodeURIComponent(slug)}/${name}`;
+    }
+  }
+  return "/assets/games-thumb.svg";
+}
+
+function normalizeArcadeUrl(slug, config) {
+  const raw = config && typeof config.url === "string" ? config.url.trim() : "";
+  if (raw) {
+    // Allow absolute local paths ("/arcade/...") or plain relative file names.
+    if (raw.startsWith("/")) return raw;
+    return `/arcade/${encodeURIComponent(slug)}/${raw.replace(/^\/+/, "")}`;
+  }
+  return `/arcade/${encodeURIComponent(slug)}/index.html`;
 }
 
 function buildHtml5Games() {
@@ -37,30 +98,109 @@ function buildHtml5Games() {
     .map((slug) => {
       const configPath = path.join(ARCADE_DIR, slug, "game.json");
       const config = safeReadJson(configPath, {});
+      const entryFile = path.join(ARCADE_DIR, slug, "index.html");
+
+      // Only list folders that actually look like a runnable local game.
+      if (!fileExists(entryFile) && !(config && config.url)) {
+        return null;
+      }
+
       return {
         id: `html5-${slug}`,
         kind: "html5",
-        title: config.title || slug,
-        description: config.description || "Local HTML5 game",
-        thumbnail: config.thumbnail || `/arcade/${slug}/thumb.jpg`,
-        url: config.url || `/arcade/${slug}/index.html`
+        title: (config && config.title) || safeTitleFromSlug(slug),
+        description: (config && config.description) || "Local HTML5 game",
+        thumbnail: pickGameThumbnail(slug, config),
+        url: normalizeArcadeUrl(slug, config)
       };
     })
-    .filter((game) => game.url);
+    .filter(Boolean);
+}
+
+function normalizeKiwixPath(value) {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) return "";
+  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
+  // Accept "/content/..." or "content/..." or "/viewer#..."
+  return raw.startsWith("/") ? raw : `/${raw}`;
 }
 
 function buildZimModules() {
   const configured = safeReadJson(ZIM_CONFIG_PATH, []);
-  return configured.map((item, index) => ({
-    id: `zim-${index}`,
-    kind: "zim",
-    title: item.title,
-    category: item.category || "General",
-    description: item.description || "OpenZIM learning module",
-    thumbnail: item.thumbnail || "/assets/default-zim-thumb.jpg",
-    url: `${KIWIX_BASE}${item.path}`
-  }));
+  if (!Array.isArray(configured)) return [];
+
+  return configured
+    .filter((item) => item && typeof item === "object" && item.title && item.path)
+    .map((item, index) => {
+      const modulePath = normalizeKiwixPath(item.path);
+      const url = modulePath.startsWith("http://") || modulePath.startsWith("https://")
+        ? modulePath
+        : `${KIWIX_BASE}${modulePath}`;
+
+      return {
+        id: `zim-${index}`,
+        kind: "zim",
+        title: String(item.title),
+        category: item.category ? String(item.category) : "General",
+        description: item.description ? String(item.description) : "OpenZIM learning module",
+        thumbnail: item.thumbnail ? String(item.thumbnail) : "/assets/learning-thumb.svg",
+        url
+      };
+    });
 }
+
+// --- Security / headers ----------------------------------------------------
+// This is meant to run as the only reachable server on a kid's computer.
+// We still set conservative headers for defense in depth.
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+
+  // Allow embedding the local Kiwix server (different port/origin) inside our iframe.
+  // Everything else stays local.
+  const frameSources = ["'self'"];
+  if (KIWIX_ORIGIN) frameSources.push(KIWIX_ORIGIN);
+
+  const connectSources = ["'self'"];
+  if (KIWIX_ORIGIN) connectSources.push(KIWIX_ORIGIN);
+
+  // NOTE: We allow 'unsafe-inline' in style-src? not needed. Keep tight.
+  // EPUB.js is served locally. No external fonts/scripts required.
+  const csp = [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'self'",
+    `frame-src ${frameSources.join(" ")}`,
+    "img-src 'self' data: blob:",
+    "media-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "style-src 'self' 'unsafe-inline'",
+    "script-src 'self'",
+    `connect-src ${connectSources.join(" ")}`,
+    "form-action 'self'"
+  ].join("; ");
+
+  res.setHeader("Content-Security-Policy", csp);
+  next();
+});
+
+app.use(express.json({ limit: "64kb" }));
+
+// --- API -------------------------------------------------------------------
+
+app.get("/api/health", (_req, res) => {
+  res.json({
+    ok: true,
+    name: "kidsnet",
+    mode: "offline-local",
+    kiwixBase: KIWIX_BASE
+  });
+});
 
 app.get("/api/library", (_req, res) => {
   res.json({
@@ -70,7 +210,7 @@ app.get("/api/library", (_req, res) => {
 });
 
 app.get("/api/epub", async (req, res) => {
-  const rawUrl = `${req.query.url || ""}`;
+  const rawUrl = String(req.query.url || "");
   if (!rawUrl) {
     res.status(400).json({ error: "Missing url query parameter" });
     return;
@@ -84,33 +224,110 @@ app.get("/api/epub", async (req, res) => {
     return;
   }
 
-  if (requested.origin !== KIWIX_ORIGIN) {
-    res.status(403).json({ error: "EPUB proxy only allows configured Kiwix origin" });
+  if (!KIWIX_ORIGIN || requested.origin !== KIWIX_ORIGIN) {
+    res.status(403).json({ error: "EPUB proxy only allows the configured Kiwix origin" });
+    return;
+  }
+
+  // Only allow http/https to the local kiwix service.
+  if (requested.protocol !== "http:" && requested.protocol !== "https:") {
+    res.status(400).json({ error: "Unsupported URL protocol" });
     return;
   }
 
   try {
-    const upstream = await fetch(requested.href);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+
+    const upstream = await fetch(requested.href, {
+      signal: controller.signal,
+      headers: { "Accept": "application/epub+zip,application/octet-stream,*/*" }
+    }).finally(() => clearTimeout(timeout));
+
     if (!upstream.ok) {
       res.status(upstream.status).json({ error: "Failed to fetch EPUB from Kiwix" });
       return;
     }
 
+    // Guard against accidental huge responses.
+    const contentLength = Number(upstream.headers.get("content-length") || "0");
+    const maxBytes = 50 * 1024 * 1024; // 50MB
+    if (contentLength && contentLength > maxBytes) {
+      res.status(413).json({ error: "EPUB is too large to open in the built-in reader" });
+      return;
+    }
+
     const bytes = Buffer.from(await upstream.arrayBuffer());
+    if (bytes.length > maxBytes) {
+      res.status(413).json({ error: "EPUB is too large to open in the built-in reader" });
+      return;
+    }
+
     res.setHeader("Content-Type", "application/epub+zip");
     res.setHeader("Content-Disposition", "inline");
     res.setHeader("Cache-Control", "no-store");
     res.send(bytes);
-  } catch (_error) {
-    res.status(500).json({ error: "Could not stream EPUB" });
+  } catch (error) {
+    const message = error && error.name === "AbortError" ? "EPUB request timed out" : "Could not load EPUB";
+    res.status(502).json({ error: message });
   }
 });
 
-app.use("/arcade", express.static(ARCADE_DIR));
-app.use("/assets", express.static(ASSETS_DIR));
-app.use(express.static(ROOT));
+// --- Static files ----------------------------------------------------------
+
+app.use("/arcade", express.static(ARCADE_DIR, {
+  fallthrough: true,
+  redirect: false,
+  dotfiles: "ignore",
+  setHeaders: (res, filePath) => {
+    // Games/assets are local. Allow caching for speed on slow kid PCs.
+    if (/\.(?:js|css|png|jpg|jpeg|gif|webp|svg|mp3|wav|ogg|woff2?)$/i.test(filePath)) {
+      res.setHeader("Cache-Control", "public, max-age=3600");
+    }
+  }
+}));
+
+app.use("/assets", express.static(ASSETS_DIR, {
+  fallthrough: true,
+  redirect: false,
+  dotfiles: "ignore",
+  setHeaders: (res, filePath) => {
+    if (/\.(?:png|jpg|jpeg|gif|webp|svg|js|css)$/i.test(filePath)) {
+      res.setHeader("Cache-Control", "public, max-age=3600");
+    }
+  }
+}));
+
+// Main app static files (index, styles, app.js). No dotfiles.
+app.use(express.static(ROOT, {
+  fallthrough: true,
+  redirect: false,
+  dotfiles: "ignore",
+  index: "index.html",
+  extensions: ["html"],
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith("index.html")) {
+      res.setHeader("Cache-Control", "no-store");
+    }
+  }
+}));
+
+// Friendly fallback for unknown routes (SPA-ish single page)
+app.get("*", (req, res, next) => {
+  if (req.path.startsWith("/api/")) return next();
+  res.sendFile(path.join(ROOT, "index.html"));
+});
+
+// Error handler
+// eslint-disable-next-line no-unused-vars
+app.use((err, _req, res, _next) => {
+  console.error("[kidsnet] server error:", err);
+  res.status(500).json({ error: "Something went wrong" });
+});
 
 app.listen(PORT, HOST, () => {
   console.log(`KidsNet running on http://${HOST}:${PORT}`);
   console.log(`Kiwix base: ${KIWIX_BASE}`);
+  console.log(`Arcade dir: ${ARCADE_DIR}`);
+  console.log(`Assets dir: ${ASSETS_DIR}`);
 });

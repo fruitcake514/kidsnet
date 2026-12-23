@@ -1,207 +1,490 @@
-const els = {
-  tabs: document.querySelectorAll(".tab-btn"),
-  learnTab: document.getElementById("learnTab"),
-  gamesTab: document.getElementById("gamesTab"),
-  libraryGrid: document.getElementById("libraryGrid"),
-  html5Grid: document.getElementById("html5Grid"),
-  framePanel: document.getElementById("framePanel"),
-  frameTitle: document.getElementById("frameTitle"),
-  contentFrame: document.getElementById("contentFrame"),
-  closeFramePanel: document.getElementById("closeFramePanel"),
-  epubPanel: document.getElementById("epubPanel"),
-  epubTitle: document.getElementById("epubTitle"),
-  epubMount: document.getElementById("epubMount"),
-  epubPrev: document.getElementById("epubPrev"),
-  epubNext: document.getElementById("epubNext"),
-  closeEpubPanel: document.getElementById("closeEpubPanel")
-};
+/**
+ * KidsNet - offline kids hub
+ * Renders learning modules (from Kiwix/ZIM config) and local HTML5 games.
+ */
+(() => {
+  "use strict";
 
-let currentEpubBook = null;
-let currentEpubRendition = null;
-let libraryModules = [];
-let activeCategory = "All";
+  const els = {
+    tabs: Array.from(document.querySelectorAll(".tab-btn")),
+    learnTab: document.getElementById("learnTab"),
+    gamesTab: document.getElementById("gamesTab"),
+    libraryGrid: document.getElementById("libraryGrid"),
+    html5Grid: document.getElementById("html5Grid"),
+    framePanel: document.getElementById("framePanel"),
+    frameTitle: document.getElementById("frameTitle"),
+    contentFrame: document.getElementById("contentFrame"),
+    closeFramePanel: document.getElementById("closeFramePanel"),
+    openFrameNewTab: document.getElementById("openFrameNewTab"),
+    epubPanel: document.getElementById("epubPanel"),
+    epubTitle: document.getElementById("epubTitle"),
+    epubMount: document.getElementById("epubMount"),
+    epubPrev: document.getElementById("epubPrev"),
+    epubNext: document.getElementById("epubNext"),
+    closeEpubPanel: document.getElementById("closeEpubPanel"),
+    categoryPill: document.getElementById("categoryPill"),
+    learnHint: document.getElementById("learnHint")
+  };
 
-function isEpubLink(url = "") {
-  return /\.epub([?#].*)?$/i.test(url);
-}
+  const state = {
+    libraryModules: [],
+    html5Games: [],
+    activeCategory: "All",
+    activeTab: "learn",
+    currentFrameUrl: "",
+    currentEpubBook: null,
+    currentEpubRendition: null
+  };
 
-function closeEpubReader() {
-  if (currentEpubRendition) {
-    currentEpubRendition.destroy();
-    currentEpubRendition = null;
+  // --- Utilities -----------------------------------------------------------
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
-  if (currentEpubBook) {
-    currentEpubBook.destroy();
-    currentEpubBook = null;
+
+  function isEpubLink(url = "") {
+    return /\.epub([?#].*)?$/i.test(String(url));
   }
-  els.epubMount.innerHTML = "";
-  els.epubPanel.classList.add("hidden");
-  document.body.classList.remove("modal-open");
-}
 
-function openEpubReader(sourceUrl, title) {
-  closeEpubReader();
-  const proxiedUrl = `/api/epub?url=${encodeURIComponent(sourceUrl)}`;
-  currentEpubBook = window.ePub(proxiedUrl);
-  currentEpubRendition = currentEpubBook.renderTo("epubMount", {
-    width: "100%",
-    height: "100%"
-  });
-  currentEpubRendition.display();
-  els.epubTitle.textContent = `Reading: ${title || "EPUB"}`;
-  els.epubPanel.classList.remove("hidden");
-  document.body.classList.add("modal-open");
-  els.framePanel.classList.add("hidden");
-  els.epubPanel.scrollIntoView({ behavior: "smooth", block: "start" });
-}
+  function categoryFor(item) {
+    return item.category || "General";
+  }
 
-function wireIframeEpubInterceptor() {
-  try {
-    const frameDoc = els.contentFrame.contentDocument;
-    const frameWin = els.contentFrame.contentWindow;
-    if (!frameDoc || !frameWin) {
+  function fallbackThumb(kind) {
+    // Local SVG fallbacks so the app stays pretty even with missing thumbs
+    if (kind === "html5") return "/assets/games-thumb.svg";
+    return "/assets/learning-thumb.svg";
+  }
+
+  function categoryThumb(category) {
+    const map = {
+      Math: "/assets/images/math.jpg",
+      Reading: "/assets/images/reading.jpg",
+      Science: "/assets/images/science.jpg",
+      Geography: "/assets/images/learning.jpg",
+      Coding: "/assets/images/learning.jpg",
+      Encyclopedia: "/assets/images/hero-books.jpg",
+      Games: "/assets/images/games.jpg"
+    };
+    return map[category] || "/assets/images/learning.jpg";
+  }
+
+  function categoryFallback(category) {
+    const map = {
+      Math: "/assets/category-math.svg",
+      Science: "/assets/category-science.svg",
+      Coding: "/assets/category-coding.svg",
+      Geography: "/assets/category-geography.svg",
+      Reading: "/assets/learning-thumb.svg",
+      Encyclopedia: "/assets/learning-thumb.svg",
+      Games: "/assets/games-thumb.svg"
+    };
+    return map[category] || "/assets/learning-thumb.svg";
+  }
+
+  function hintForCategory(category) {
+    const hints = {
+      All: "Pick something fun to learn about!",
+      Math: "Count, sort, and solve puzzles!",
+      Reading: "Stories, books, and reading adventures!",
+      Coding: "Learn how computers think!",
+      Geography: "Explore places around the world!",
+      Science: "Discover how the world works!",
+      Encyclopedia: "Look up amazing facts!"
+    };
+    return hints[category] || "Pick something fun to learn about!";
+  }
+
+  function setModalOpen(isOpen) {
+    document.body.classList.toggle("modal-open", isOpen);
+  }
+
+  function syncModalState() {
+    const anyOpen = !els.framePanel.classList.contains("hidden") || !els.epubPanel.classList.contains("hidden");
+    setModalOpen(anyOpen);
+  }
+
+  // --- EPUB reader ---------------------------------------------------------
+
+  function closeEpubReader() {
+    if (state.currentEpubRendition) {
+      try { state.currentEpubRendition.destroy(); } catch (_e) { /* ignore */ }
+      state.currentEpubRendition = null;
+    }
+    if (state.currentEpubBook) {
+      try { state.currentEpubBook.destroy(); } catch (_e) { /* ignore */ }
+      state.currentEpubBook = null;
+    }
+    els.epubMount.innerHTML = "";
+    els.epubPanel.classList.add("hidden");
+    syncModalState();
+  }
+
+  function openEpubReader(sourceUrl, title) {
+    if (!window.ePub) {
+      // If the local EPUB library is missing, fall back to opening the file.
+      window.location.href = sourceUrl;
       return;
     }
 
-    frameDoc.addEventListener("click", (event) => {
-      const link = event.target.closest("a[href]");
-      if (!link) {
-        return;
-      }
-
-      const resolvedUrl = new URL(link.getAttribute("href"), frameWin.location.href).href;
-      if (!isEpubLink(resolvedUrl)) {
-        return;
-      }
-
-      event.preventDefault();
-      openEpubReader(resolvedUrl, link.textContent.trim() || "EPUB Book");
+    closeEpubReader();
+    // Use the local proxy for kiwix-hosted EPUBs so they render inline.
+    const proxiedUrl = `/api/epub?url=${encodeURIComponent(sourceUrl)}`;
+    state.currentEpubBook = window.ePub(proxiedUrl);
+    state.currentEpubRendition = state.currentEpubBook.renderTo("epubMount", {
+      width: "100%",
+      height: "100%",
+      spread: "none"
     });
-  } catch (_error) {
-    // If iframe is cross-origin, browser blocks inspection.
-  }
-}
+    state.currentEpubRendition.display();
 
-function cardTemplate(item) {
-  return `
-    <button class="module-card" type="button" data-id="${item.id}" data-kind="${item.kind}">
-      <img class="module-thumb" src="${item.thumbnail}" alt="${item.title} thumbnail">
-      <p class="module-title">${item.title}</p>
-      <p class="module-desc">${item.description}</p>
-    </button>`;
-}
-
-function setTab(tabName) {
-  const tabs = {
-    learn: els.learnTab,
-    games: els.gamesTab
-  };
-
-  Object.entries(tabs).forEach(([name, node]) => {
-    node.classList.toggle("hidden", name !== tabName);
-  });
-
-  els.tabs.forEach((tabBtn) => tabBtn.classList.toggle("active", false));
-}
-
-function openFrame(title, src) {
-  if (isEpubLink(src)) {
-    openEpubReader(src, title.replace(/^Playing: |^Reading: /, ""));
-    return;
+    els.epubTitle.textContent = `Reading: ${title || "Book"}`;
+    els.epubPanel.classList.remove("hidden");
+    els.framePanel.classList.add("hidden");
+    syncModalState();
   }
 
-  els.frameTitle.textContent = title;
-  els.contentFrame.src = src;
-  els.framePanel.classList.remove("hidden");
-  document.body.classList.add("modal-open");
-  closeEpubReader();
-  els.framePanel.scrollIntoView({ behavior: "smooth", block: "start" });
-}
+  function wireIframeEpubInterceptor() {
+    try {
+      const frameDoc = els.contentFrame.contentDocument;
+      const frameWin = els.contentFrame.contentWindow;
+      if (!frameDoc || !frameWin) return;
 
-function wireCards(grid, list, onOpen) {
-  grid.querySelectorAll(".module-card").forEach((card) => {
-    card.addEventListener("click", () => {
-      const item = list.find((entry) => entry.id === card.dataset.id);
-      if (!item) {
-        return;
-      }
-      onOpen(item);
-    });
-  });
-}
+      frameDoc.addEventListener("click", (event) => {
+        const link = event.target && event.target.closest ? event.target.closest("a[href]") : null;
+        if (!link) return;
+        const href = link.getAttribute("href");
+        if (!href) return;
 
-function moduleCategory(item) {
-  return item.category || "General";
-}
+        let resolvedUrl;
+        try {
+          resolvedUrl = new URL(href, frameWin.location.href).href;
+        } catch (_e) {
+          return;
+        }
 
-function renderLibraryGrid() {
-  const list =
-    activeCategory === "All"
-      ? libraryModules
-      : libraryModules.filter((item) => moduleCategory(item) === activeCategory);
-  els.libraryGrid.innerHTML = list.map(cardTemplate).join("");
-  wireCards(els.libraryGrid, list, (item) => {
-    openFrame(`Reading: ${item.title}`, item.url);
-  });
-}
+        if (!isEpubLink(resolvedUrl)) return;
+        event.preventDefault();
+        openEpubReader(resolvedUrl, (link.textContent || "Book").trim());
+      });
+    } catch (_error) {
+      // Cross-origin iframe content cannot be inspected; that's fine.
+    }
+  }
+  // --- Frame / modal -------------------------------------------------------
 
-function renderLibrary(zimModules) {
-  libraryModules = zimModules;
-  renderLibraryGrid();
-}
+  function closeFrame() {
+    els.contentFrame.src = "about:blank";
+    els.framePanel.classList.add("hidden");
+    state.currentFrameUrl = "";
+    syncModalState();
+  }
 
-function renderHtml5(games) {
-  els.html5Grid.innerHTML = games.map(cardTemplate).join("");
-  wireCards(els.html5Grid, games, (item) => {
-    openFrame(`Playing: ${item.title}`, item.url);
-  });
-}
+  function openFrame(title, url) {
+    if (!url) return;
 
-async function boot() {
-  const response = await fetch("/api/library");
-  const payload = await response.json();
-
-  renderLibrary(payload.zimModules);
-  renderHtml5(payload.html5Games);
-}
-
-els.tabs.forEach((tabBtn) => {
-  tabBtn.addEventListener("click", () => {
-    const tabName = tabBtn.dataset.tab;
-    const selectedCategory = tabBtn.dataset.category;
-    setTab(tabName);
-
-    if (tabName === "learn") {
-      activeCategory = selectedCategory || "All";
-      renderLibraryGrid();
+    if (isEpubLink(url)) {
+      openEpubReader(url, title.replace(/^Playing:\s*|^Reading:\s*/i, ""));
+      return;
     }
 
-    els.tabs.forEach((button) => button.classList.toggle("active", button === tabBtn));
-  });
-});
+    closeEpubReader();
+    els.frameTitle.textContent = title;
+    els.contentFrame.src = url;
+    state.currentFrameUrl = url;
+    els.framePanel.classList.remove("hidden");
+    syncModalState();
 
-els.closeFramePanel.addEventListener("click", () => {
-  els.contentFrame.src = "about:blank";
-  els.framePanel.classList.add("hidden");
-  document.body.classList.remove("modal-open");
-});
-
-els.contentFrame.addEventListener("load", wireIframeEpubInterceptor);
-
-els.closeEpubPanel.addEventListener("click", closeEpubReader);
-
-els.epubPrev.addEventListener("click", () => {
-  if (currentEpubRendition) {
-    currentEpubRendition.prev();
+    // Move focus to close button for keyboard / accessibility
+    els.closeFramePanel.focus({ preventScroll: true });
   }
-});
 
-els.epubNext.addEventListener("click", () => {
-  if (currentEpubRendition) {
-    currentEpubRendition.next();
+  // --- Rendering -----------------------------------------------------------
+
+  function moduleCard(item) {
+    const kind = item.kind || "zim";
+    const category = kind === "html5" ? "Games" : categoryFor(item);
+    const title = escapeHtml(item.title || "Untitled");
+    const desc = escapeHtml(item.description || (kind === "html5" ? "A fun local game." : "A fun learning activity."));
+    const thumb = escapeHtml(item.thumbnail || categoryThumb(category) || fallbackThumb(kind));
+    const fallback = escapeHtml(fallbackThumb(kind));
+    const url = escapeHtml(item.url || "");
+    const badge = kind === "html5" ? "Play ▶" : "Open ✨";
+    const tag = escapeHtml(category);
+
+    return `
+      <button
+        class="module-card"
+        type="button"
+        data-id="${escapeHtml(item.id)}"
+        data-kind="${escapeHtml(kind)}"
+        data-category="${tag}"
+        data-url="${url}"
+        data-title="${title}"
+        aria-label="${kind === "html5" ? "Play" : "Open"} ${title}">
+        <div class="module-thumb-wrap">
+          <img class="module-thumb" src="${thumb}" alt="" loading="lazy" data-fallback="${fallback}">
+        </div>
+        <span class="module-category-tag">${tag}</span>
+        <h3 class="module-title">${title}</h3>
+        <p class="module-desc">${desc}</p>
+        <span class="play-badge" aria-hidden="true">${badge}</span>
+      </button>`;
   }
-});
 
-boot().catch(() => {
-  els.libraryGrid.innerHTML = "<p>Could not load library metadata. Start KidsNet server first.</p>";
-});
+  function emptyState(emoji, title, message) {
+    return `
+      <div class="empty-state" role="status">
+        <div class="empty-emoji" aria-hidden="true">${emoji}</div>
+        <h3>${escapeHtml(title)}</h3>
+        <p>${escapeHtml(message)}</p>
+      </div>`;
+  }
+
+  function renderLibrary() {
+    const all = state.libraryModules;
+    const filtered = state.activeCategory === "All"
+      ? all
+      : all.filter((item) => categoryFor(item) === state.activeCategory);
+
+    if (!filtered.length) {
+      const msg = all.length === 0
+        ? "No learning modules are set up yet. An adult can add them in zim-modules.json."
+        : `No ${state.activeCategory} activities yet. Try another category!`;
+      els.libraryGrid.innerHTML = emptyState("🧸", "Nothing here yet", msg);
+      return;
+    }
+
+    els.libraryGrid.innerHTML = filtered.map(moduleCard).join("");
+  }
+
+  function renderGames() {
+    const games = state.html5Games;
+    if (!games.length) {
+      els.html5Grid.innerHTML = emptyState(
+        "🎲",
+        "No games yet",
+        "Add a game folder inside /arcade with an index.html to see it here."
+      );
+      return;
+    }
+    els.html5Grid.innerHTML = games.map(moduleCard).join("");
+  }
+
+  // --- Tab / category behavior ---------------------------------------------
+
+  function setTab(tabName) {
+    state.activeTab = tabName;
+    const showLearn = tabName === "learn";
+    els.learnTab.classList.toggle("hidden", !showLearn);
+    els.gamesTab.classList.toggle("hidden", showLearn);
+
+    // Update active state on top-level tabs (Games vs learn categories)
+    els.tabs.forEach((btn) => {
+      const isGamesBtn = btn.dataset.tab === "games";
+      const isLearnBtn = btn.dataset.tab === "learn";
+      if (showLearn) {
+        btn.classList.toggle("active", isLearnBtn && btn.dataset.category === state.activeCategory);
+      } else {
+        btn.classList.toggle("active", isGamesBtn);
+      }
+    });
+  }
+
+  function setCategory(category) {
+    state.activeCategory = category || "All";
+    if (els.categoryPill) {
+      els.categoryPill.textContent = `Showing: ${state.activeCategory}`;
+    }
+    if (els.learnHint) {
+      els.learnHint.textContent = hintForCategory(state.activeCategory);
+    }
+    renderLibrary();
+    setTab("learn");
+  }
+
+  // --- Event wiring --------------------------------------------------------
+
+  function onGridClick(event) {
+    const card = event.target.closest(".module-card");
+    if (!card) return;
+
+    const id = card.dataset.id;
+    const kind = card.dataset.kind;
+    const list = kind === "html5" ? state.html5Games : state.libraryModules;
+    const item = list.find((entry) => entry.id === id);
+    if (!item) return;
+
+    const label = kind === "html5" ? `Playing: ${item.title}` : `Reading: ${item.title}`;
+    openFrame(label, item.url);
+  }
+
+  function wireImageFallbacks() {
+    function handleError(e) {
+      const img = e.target;
+      if (!img || img.tagName !== "IMG") return;
+      const fallback = img.getAttribute("data-fallback");
+      if (!fallback || img.dataset.fallbackApplied === "true") return;
+      img.dataset.fallbackApplied = "true";
+      img.src = fallback;
+    }
+    els.libraryGrid.addEventListener("error", handleError, true);
+    els.html5Grid.addEventListener("error", handleError, true);
+  }
+
+  function wireMagicWand() {
+    // Small sparkle trail for the wand cursor. Local-only, lightweight, and optional.
+    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const coarsePointer = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    if (reduceMotion || coarsePointer) return;
+
+    let last = 0;
+    const colors = ["#fff59d", "#ffd54f", "#ffb3d9", "#a6edff", "#cdb8ff", "#ffffff"];
+
+    window.addEventListener("pointermove", (event) => {
+      const now = performance.now();
+      if (now - last < 35) return; // throttle
+      last = now;
+
+      const sparkle = document.createElement("span");
+      sparkle.className = "wand-sparkle";
+      const size = 6 + Math.random() * 8;
+      sparkle.style.width = size + "px";
+      sparkle.style.height = size + "px";
+      sparkle.style.left = event.clientX + "px";
+      sparkle.style.top = event.clientY + "px";
+      sparkle.style.background = colors[Math.floor(Math.random() * colors.length)];
+      sparkle.style.setProperty("--dx", (Math.random() * 24 - 12).toFixed(1) + "px");
+      sparkle.style.setProperty("--dy", (Math.random() * 24 - 4).toFixed(1) + "px");
+      document.body.appendChild(sparkle);
+      setTimeout(() => sparkle.remove(), 700);
+    }, { passive: true });
+  }
+
+  function wireEvents() {
+    wireMagicWand();
+    els.tabs.forEach((tabBtn) => {
+      tabBtn.addEventListener("click", () => {
+        const tabName = tabBtn.dataset.tab;
+        if (tabName === "games") {
+          setTab("games");
+          return;
+        }
+        setCategory(tabBtn.dataset.category || "All");
+      });
+    });
+
+    wireImageFallbacks();
+    els.libraryGrid.addEventListener("click", onGridClick);
+    els.html5Grid.addEventListener("click", onGridClick);
+
+    els.closeFramePanel.addEventListener("click", closeFrame);
+    els.closeEpubPanel.addEventListener("click", closeEpubReader);
+
+    els.openFrameNewTab.addEventListener("click", () => {
+      if (state.currentFrameUrl) {
+        // Open in a new tab/window. In a locked-down kiosk this may be blocked,
+        // but it's useful on normal setups.
+        window.open(state.currentFrameUrl, "_blank", "noopener");
+      }
+    });
+
+    els.contentFrame.addEventListener("load", wireIframeEpubInterceptor);
+
+    els.epubPrev.addEventListener("click", () => {
+      if (state.currentEpubRendition) state.currentEpubRendition.prev();
+    });
+    els.epubNext.addEventListener("click", () => {
+      if (state.currentEpubRendition) state.currentEpubRendition.next();
+    });
+
+    // Keyboard support for modals
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        if (!els.epubPanel.classList.contains("hidden")) {
+          closeEpubReader();
+          return;
+        }
+        if (!els.framePanel.classList.contains("hidden")) {
+          closeFrame();
+        }
+      }
+      // Simple EPUB page turning with arrow keys when EPUB is open
+      if (!els.epubPanel.classList.contains("hidden") && state.currentEpubRendition) {
+        if (event.key === "ArrowLeft") state.currentEpubRendition.prev();
+        if (event.key === "ArrowRight") state.currentEpubRendition.next();
+      }
+    });
+  }
+
+  // --- Data loading --------------------------------------------------------
+
+  function normalizeModule(item, index) {
+    return {
+      id: item.id || `zim-${index}`,
+      kind: item.kind || "zim",
+      title: item.title || "Untitled",
+      category: item.category || "General",
+      description: item.description || "Learning module",
+      thumbnail: item.thumbnail || "",
+      url: item.url || ""
+    };
+  }
+
+  function normalizeGame(item, index) {
+    return {
+      id: item.id || `html5-${index}`,
+      kind: "html5",
+      title: item.title || "Untitled Game",
+      description: item.description || "Local HTML5 game",
+      thumbnail: item.thumbnail || "",
+      url: item.url || ""
+    };
+  }
+
+  async function boot() {
+    wireEvents();
+    renderLibrary(); // initial placeholder state
+    renderGames();
+
+    try {
+      const response = await fetch("/api/library", { cache: "no-store" });
+      if (!response.ok) {
+        throw new Error(`Library request failed: ${response.status}`);
+      }
+      const payload = await response.json();
+
+      const zimModules = Array.isArray(payload.zimModules) ? payload.zimModules : [];
+      const html5Games = Array.isArray(payload.html5Games) ? payload.html5Games : [];
+
+      state.libraryModules = zimModules.map(normalizeModule);
+      state.html5Games = html5Games.map(normalizeGame);
+
+      renderLibrary();
+      renderGames();
+    } catch (error) {
+      console.error("KidsNet: could not load library", error);
+      els.libraryGrid.innerHTML = emptyState(
+        "😕",
+        "Could not load the library",
+        "Make sure the KidsNet server is running, then refresh this page."
+      );
+      els.html5Grid.innerHTML = emptyState(
+        "😕",
+        "Could not load games",
+        "Make sure the KidsNet server is running, then refresh this page."
+      );
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();

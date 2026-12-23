@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#c9f7d1"/><stop offset="100%" stop-color="#bde9ff"/></linearGradient></defs>
+  <rect width="800" height="500" rx="40" fill="url(#g)"/>
+  <circle cx="400" cy="250" r="170" fill="#8fd3ff" stroke="#fff" stroke-width="10"/>
+  <path d="M300 140 C340 130, 360 170, 330 200 C300 230, 320 280, 280 300 C250 290, 240 220, 260 170 Z" fill="#8be28f"/>
+  <path d="M430 120 C500 120, 560 170, 540 240 C520 300, 470 330, 430 300 C400 270, 420 230, 400 200 C380 170, 390 130, 430 120 Z" fill="#7bdc86"/>
+  <path d="M470 330 C500 330, 530 360, 510 390 C480 400, 450 380, 455 350 Z" fill="#8be28f"/>
+  <ellipse cx="350" cy="200" rx="210" ry="35" fill="none" stroke="#fff" stroke-width="5" opacity="0.7"/>
+  <ellipse cx="400" cy="250" rx="35" ry="170" fill="none" stroke="#fff" stroke-width="5" opacity="0.7"/>
+  <text x="400" y="468" font-family="Arial Rounded MT Bold, Trebuchet MS, sans-serif" font-size="42" font-weight="700" fill="#2f7a59" text-anchor="middle">Explore the World</text>
+</svg>

@@ -1,29 +1,49 @@
-# KidsNet (Offline Local Platform)
+# KidsNet (Offline Kids Hub)
 
-KidsNet is a local-only portal for:
-- OpenZIM learning modules via your own Kiwix server
-- HTML5 games from local folders
+KidsNet is a **local-only** “kids internet” style hub you can run on a Linux computer.  
+The idea: the kid’s browser is only allowed to reach this server, and this server serves safe, offline-friendly content:
 
-## Start
+- **Learning Library**: links to local OpenZIM content served by your own Kiwix server
+- **Games Zone**: local HTML5 games from the `arcade/` folder
+- **Built-in EPUB reader**: opens EPUB links inside the app (via a local proxy to Kiwix)
 
-1. Install deps:
-   - `npm install`
-2. Run server:
-   - `KIWIX_BASE=http://127.0.0.1:9999 npm start`
+It’s designed to feel fun and kid-friendly (bubbly colors, big buttons, and a magic-wand cursor) while staying fully offline.
+
+## What’s included
+
+- Simple Node/Express server (`server.js`)
+- Single-page UI (`index.html`, `styles.css`, `app.js`)
+- Local arcade/game folders under `arcade/`
+- Local assets under `assets/` (including the wand cursor and bundled EPUB reader script)
+- Docker setup (`Dockerfile`, `docker-compose.yml`)
+
+## Quick start (local)
+
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+
+2. Start the server (pointing at your local Kiwix instance):
+   ```bash
+   KIWIX_BASE=http://127.0.0.1:9999 npm start
+   ```
+
 3. Open:
-   - `http://127.0.0.1:3131`
+   - http://127.0.0.1:3131
 
-## Docker
+> Note: This repo does not include Kiwix or ZIM files. Run Kiwix separately and point `KIWIX_BASE` to it.
 
-Run everything in a container:
+## Run with Docker
 
-- `docker compose up --build`
+```bash
+docker compose up --build
+```
 
-KidsNet will be on `http://127.0.0.1:3131`.
+Then open: http://127.0.0.1:3131
 
 ### Docker environment variables
 
-- `NODE_ENV` (default `production`)
 - `HOST` (default `0.0.0.0`)
 - `PORT` (default `3131`)
 - `KIWIX_BASE` (default `http://host.docker.internal:9999` in compose)
@@ -34,32 +54,35 @@ KidsNet will be on `http://127.0.0.1:3131`.
 ### Docker volume mappings
 
 - `./arcade -> /data/arcade` (HTML5 games)
-- `./assets -> /data/assets` (thumbnails/icons)
+- `./assets -> /data/assets` (images, icons, cursor, local vendor scripts)
 - `./zim-modules.json -> /data/zim-modules.json` (OpenZIM module list)
 
-## Add OpenZIM Modules
+## Add learning content (OpenZIM / Kiwix)
 
-Edit `zim-modules.json`:
+Edit `zim-modules.json` to add items that show up in the Learning Library:
 
 ```json
 [
   {
-    "title": "Wikipedia for Schools",
+    "title": "Vikidia",
     "category": "Encyclopedia",
-    "path": "/viewer#wikipedia_en_school_maxi_2026-01",
-    "thumbnail": "/assets/wikipedia-thumb.svg"
+    "description": "A kid-friendly encyclopedia.",
+    "path": "/viewer#vikidia_en_all_maxi_2023-09",
+    "thumbnail": "/assets/images/hero-books.jpg"
   }
 ]
 ```
 
-`path` is appended to `KIWIX_BASE`.
+- `path` is appended to `KIWIX_BASE` (or can be a full `http(s)` URL to your local Kiwix)
+- `category` is used by the filter buttons (Math, Reading, Coding, Geography, Science, Encyclopedia, etc.)
+- `thumbnail` should be a **local** path (e.g. `/assets/images/...`) so the app stays offline
 
-## Add HTML5 Games
+## Add HTML5 games
 
-Create folder under `arcade/`:
+Create a folder under `arcade/`:
 
-- `arcade/my-game/index.html`
-- `arcade/my-game/thumb.jpg`
+- `arcade/my-game/index.html` (required)
+- `arcade/my-game/thumb.jpg` (optional, recommended)
 - `arcade/my-game/game.json` (optional)
 
 Example `game.json`:
@@ -67,14 +90,44 @@ Example `game.json`:
 ```json
 {
   "title": "My Game",
-  "description": "Fun offline game",
+  "description": "A fun offline game",
   "thumbnail": "/arcade/my-game/thumb.jpg",
   "url": "/arcade/my-game/index.html"
 }
 ```
 
-## Notes
+KidsNet auto-detects game folders in `arcade/`.
 
-- This is offline-first and designed for LAN/local use.
-- Keep Kiwix as the OpenZIM backend; KidsNet is your themed front-end platform.
-- EPUB links are routed through `GET /api/epub?url=...` so forced downloads are served inline to the in-app reader.
+## Offline & “kids-only internet” setup (recommended)
+
+This app is intended to be the *only* place a kid can go. For a real locked-down setup, combine it with OS/network controls:
+
+- **Kiosk browser** (Firefox/Chromium kiosk mode) pointed at `http://127.0.0.1:3131`
+- **Firewall/DNS rules** so the device can only reach `127.0.0.1` (and your local Kiwix port if needed)
+- Run KidsNet as a **non-admin** user
+- Keep content local (ZIM files, images, games) so nothing needs the public internet
+
+### Notes on offline behavior
+
+- The UI uses **no external fonts/CDNs** (EPUB.js is bundled locally in `assets/vendor/`).
+- Thumbnails/images should be stored locally under `assets/` for a fully offline experience.
+- The server sets a restrictive Content-Security-Policy that allows only local resources (and the configured Kiwix origin for embedded content).
+
+## Project structure
+
+```text
+.
+├── app.js              # Frontend logic (tabs, cards, modal, EPUB reader)
+├── index.html          # Main UI
+├── styles.css          # Kid-friendly theme + wand cursor
+├── server.js           # Express server + /api/library + /api/epub proxy
+├── zim-modules.json    # Learning module config (Kiwix links)
+├── arcade/             # Local HTML5 games (one folder per game)
+└── assets/             # Local images, icons, cursor, vendor scripts
+```
+
+## Development notes
+
+- `GET /api/library` returns the configured ZIM modules and discovered arcade games.
+- `GET /api/epub?url=...` proxies EPUB files **only** from the configured Kiwix origin.
+- The app is meant for trusted LAN/local use; still, avoid exposing it directly to the public internet.
