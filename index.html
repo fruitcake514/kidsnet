@@ -67,6 +67,9 @@
         <button class="tab-btn" data-tab="learn" data-category="Encyclopedia" type="button">
           <span class="tab-icon">🧠</span><span class="tab-label">Encyclopedia</span>
         </button>
+        <button class="tab-btn tab-btn-books" data-tab="books" type="button">
+          <span class="tab-icon">📚</span><span class="tab-label">Books</span>
+        </button>
         <button class="tab-btn tab-btn-games" data-tab="games" type="button">
           <span class="tab-icon">🎮</span><span class="tab-label">Games</span>
         </button>
@@ -82,6 +85,17 @@
         <div class="category-pill" id="categoryPill">Showing: All</div>
       </div>
       <div id="libraryGrid" class="module-grid" aria-live="polite"></div>
+    </section>
+
+    <section class="panel hidden" id="booksTab">
+      <div class="panel-header panel-header-row">
+        <div>
+          <h2 class="panel-title"><span class="title-icon">📚</span> Bookshelf</h2>
+          <p class="hint">Read EPUB, read-along EPUB3, and PDF books right here. Drop new books into the books folder — no internet needed!</p>
+        </div>
+        <div class="category-pill books-pill">Pick a Book!</div>
+      </div>
+      <div id="booksGrid" class="module-grid books-grid" aria-live="polite"></div>
     </section>
 
     <section class="panel hidden" id="gamesTab">
@@ -128,9 +142,14 @@
         <button id="closeEpubPanel" class="close-reader" type="button">Close ✕</button>
       </div>
     </div>
+    <div id="readAlongBar" class="readalong-bar hidden">
+      <button id="readAlongToggle" class="btn-readalong" type="button">▶ Read to Me</button>
+      <span id="readAlongStatus" class="readalong-status" aria-live="polite">Read-along audio ready</span>
+    </div>
     <div id="epubMount" class="epub-mount"></div>
   </section>
 
+  <script src="/assets/vendor/jszip.min.js"></script>
   <script src="/assets/vendor/epub.min.js"></script>
   <script src="app.js"></script>
 </body>

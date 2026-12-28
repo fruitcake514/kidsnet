@@ -3,3 +3,5 @@ dos-cache/
 jsdos-main/
 *.log
 .DS_Store
+books/*
+!books/.gitkeep

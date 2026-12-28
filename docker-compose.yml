@@ -6,12 +6,14 @@ services:
     environment:
       ARCADE_DIR: /data/arcade
       ASSETS_DIR: /data/assets
+      BOOKS_DIR: /data/books
       DOS_AUTO_SETUP: 'true'
       DOS_CACHE_DIR: /data/dos-cache
       DOS_DIR: /data/dos
       EXODOS_PATH: /library/exodos
       HOST: 0.0.0.0
       KIWIX_BASE: http://192.168.1.5:9999
+      MAX_BOOKS: '2000'
       MAX_GAMES: '5000'
       NODE_ENV: production
       PORT: '3131'
@@ -23,6 +25,7 @@ services:
       - /mnt/pool1/appdata/kidsnet/kidsnet/data:/data:ro
       - /mnt/pool1/appdata/kidsnet/kidsnet/data/arcade:/data/arcade:ro
       - /mnt/pool1/appdata/kidsnet/kidsnet/data/assets:/data/assets:ro
+      - /mnt/pool1/appdata/kidsnet/kidsnet/data/books:/data/books:ro
       - /mnt/pool1/appdata/kidsnet/kidsnet/data/dos:/data/dos:ro
       - /mnt/pool1/appdata/kidsnet/kidsnet/data/dos-cache:/data/dos-cache
       - /mnt/pool1/appdata/kidsnet/jsdos/data:/library:ro

@@ -5,7 +5,7 @@
  * - Discovers DOS games (raw zips/folders or .jsdos bundles) and auto-sets
  *   them up for in-browser play with the bundled js-dos runtime
  * - Exposes a small library API based on zim-modules.json
- * - Proxies EPUB files from the configured Kiwix origin so they open inline
+ * - Discovers local EPUB, EPUB3 read-along, and PDF books from /books
  *
  * Designed for fully-offline / LAN use on a trusted network.
  */
@@ -13,6 +13,7 @@ const fs = require("fs");
 const path = require("path");
 const express = require("express");
 const { createDosLibrary } = require("./lib/dos");
+const { createBookLibrary } = require("./lib/books");
 
 const app = express();
 
@@ -28,6 +29,8 @@ const DOS_DIR = process.env.DOS_DIR || path.join(ROOT, "dos");
 const EXODOS_PATH = process.env.EXODOS_PATH || "";
 const DOS_CACHE_DIR = process.env.DOS_CACHE_DIR || path.join(ROOT, "dos-cache");
 const DOS_MAX_GAMES = Number.parseInt(process.env.MAX_GAMES || "5000", 10) || 5000;
+const BOOKS_DIR = process.env.BOOKS_DIR || path.join(ROOT, "books");
+const MAX_BOOKS = Number.parseInt(process.env.MAX_BOOKS || "2000", 10) || 2000;
 
 const DOS_ROOTS = [{ key: "dos", path: DOS_DIR }];
 if (EXODOS_PATH) {
@@ -42,11 +45,16 @@ const dosLibrary = createDosLibrary({
   maxGames: DOS_MAX_GAMES
 });
 
+const bookLibrary = createBookLibrary({
+  dirs: [{ key: "books", path: BOOKS_DIR }],
+  maxBooks: MAX_BOOKS
+});
+
 let KIWIX_ORIGIN = null;
 try {
   KIWIX_ORIGIN = new URL(KIWIX_BASE).origin;
 } catch (_error) {
-  console.warn(`[kidsnet] Invalid KIWIX_BASE "${KIWIX_BASE}". EPUB proxy will be disabled.`);
+  console.warn(`[kidsnet] Invalid KIWIX_BASE "${KIWIX_BASE}". Kiwix links will be disabled.`);
 }
 
 app.disable("x-powered-by");
@@ -176,13 +184,17 @@ app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
-  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+  // unload=(self) allows bundled EPUB.js to register its cleanup hooks inside
+  // same-origin book iframes without triggering a browser policy violation.
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), unload=(self)");
   res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
   res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
 
   // Allow embedding the local Kiwix server (different port/origin) inside our iframe.
   // Everything else stays local.
-  const frameSources = ["'self'"];
+  // blob: allows the local EPUB reader to render its own sandboxed book
+  // iframes, stylesheets, and embedded fonts without reaching the network.
+  const frameSources = ["'self'", "blob:"];
   if (KIWIX_ORIGIN) frameSources.push(KIWIX_ORIGIN);
 
   const connectSources = ["'self'"];
@@ -197,8 +209,9 @@ app.use((req, res, next) => {
     scriptSources.push("'unsafe-eval'", "'wasm-unsafe-eval'");
   }
 
-  // NOTE: We allow 'unsafe-inline' in style-src? not needed. Keep tight.
-  // EPUB.js is served locally. No external fonts/scripts required.
+  // EPUB.js is served locally. Inline styles are used by the app (sparkle
+  // effects) and EPUB.js; blob: styles let it apply book stylesheets from the
+  // local archive. No external fonts/scripts are required.
   const csp = [
     "default-src 'self'",
     "base-uri 'self'",
@@ -207,8 +220,8 @@ app.use((req, res, next) => {
     `frame-src ${frameSources.join(" ")}`,
     "img-src 'self' data: blob:",
     "media-src 'self' data: blob:",
-    "font-src 'self' data:",
-    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data: blob:",
+    "style-src 'self' 'unsafe-inline' blob:",
     `script-src ${scriptSources.join(" ")}`,
     "worker-src 'self' blob:",
     `connect-src ${connectSources.join(" ")}`,
@@ -240,9 +253,17 @@ app.get("/api/library", (_req, res) => {
     console.error("[kidsnet] Could not scan DOS library:", error);
   }
 
+  let books = [];
+  try {
+    books = bookLibrary.listBooks();
+  } catch (error) {
+    console.error("[kidsnet] Could not scan books library:", error);
+  }
+
   res.json({
     html5Games: buildHtml5Games(),
     dosGames,
+    books,
     zimModules: buildZimModules()
   });
 });
@@ -329,68 +350,74 @@ app.get("/api/dos/thumb/:id", (req, res) => {
   res.sendFile(path.join(ROOT, "assets", "dos-thumb.svg"));
 });
 
-app.get("/api/epub", async (req, res) => {
-  const rawUrl = String(req.query.url || "");
-  if (!rawUrl) {
-    res.status(400).json({ error: "Missing url query parameter" });
-    return;
-  }
+// --- Books (local EPUB / EPUB3 read-along / PDF) ---------------------------
 
-  let requested;
+app.get("/api/books", (_req, res) => {
   try {
-    requested = new URL(rawUrl);
-  } catch (_error) {
-    res.status(400).json({ error: "Invalid EPUB URL" });
-    return;
-  }
-
-  if (!KIWIX_ORIGIN || requested.origin !== KIWIX_ORIGIN) {
-    res.status(403).json({ error: "EPUB proxy only allows the configured Kiwix origin" });
-    return;
-  }
-
-  // Only allow http/https to the local kiwix service.
-  if (requested.protocol !== "http:" && requested.protocol !== "https:") {
-    res.status(400).json({ error: "Unsupported URL protocol" });
-    return;
-  }
-
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30000);
-
-    const upstream = await fetch(requested.href, {
-      signal: controller.signal,
-      headers: { "Accept": "application/epub+zip,application/octet-stream,*/*" }
-    }).finally(() => clearTimeout(timeout));
-
-    if (!upstream.ok) {
-      res.status(upstream.status).json({ error: "Failed to fetch EPUB from Kiwix" });
-      return;
-    }
-
-    // Guard against accidental huge responses.
-    const contentLength = Number(upstream.headers.get("content-length") || "0");
-    const maxBytes = 50 * 1024 * 1024; // 50MB
-    if (contentLength && contentLength > maxBytes) {
-      res.status(413).json({ error: "EPUB is too large to open in the built-in reader" });
-      return;
-    }
-
-    const bytes = Buffer.from(await upstream.arrayBuffer());
-    if (bytes.length > maxBytes) {
-      res.status(413).json({ error: "EPUB is too large to open in the built-in reader" });
-      return;
-    }
-
-    res.setHeader("Content-Type", "application/epub+zip");
-    res.setHeader("Content-Disposition", "inline");
-    res.setHeader("Cache-Control", "no-store");
-    res.send(bytes);
+    const books = bookLibrary.listBooks();
+    res.json({ total: books.length, books });
   } catch (error) {
-    const message = error && error.name === "AbortError" ? "EPUB request timed out" : "Could not load EPUB";
-    res.status(502).json({ error: message });
+    console.error("[kidsnet] Could not scan books library:", error);
+    res.status(500).json({ error: "Could not scan books" });
   }
+});
+
+function inlineContentDisposition(fileName) {
+  const raw = String(fileName || "book");
+  const fallback = raw.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+  const encoded = encodeURIComponent(raw).replace(/['()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `inline; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+}
+
+app.get("/api/books/file/:id", (req, res) => {
+  const id = String(req.params.id || "");
+  const book = bookLibrary.getBook(id);
+  if (!book) {
+    res.status(404).json({ error: "Book not found" });
+    return;
+  }
+
+  // Book files are raw EPUB/PDF data (not HTML app pages). Let the browser's
+  // native PDF viewer work without inheriting the app's HTML CSP.
+  res.removeHeader("Content-Security-Policy");
+  res.removeHeader("Permissions-Policy");
+  res.setHeader("Content-Type", book.mime);
+  res.setHeader("Content-Disposition", inlineContentDisposition(book.fileName));
+  res.setHeader("Cache-Control", "no-store");
+  res.sendFile(book.filePath, (error) => {
+    if (error && !res.headersSent) {
+      res.status(404).json({ error: "Could not open book" });
+    }
+  });
+});
+
+app.get("/api/books/thumb/:id", (req, res) => {
+  const id = String(req.params.id || "");
+  const book = bookLibrary.getBook(id);
+  if (!book) {
+    res.status(404).end();
+    return;
+  }
+
+  const cover = bookLibrary.getCover(book);
+  if (cover && cover.buffer) {
+    res.setHeader("Content-Type", cover.mime || "image/jpeg");
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.send(cover.buffer);
+    return;
+  }
+  if (cover && cover.filePath) {
+    res.setHeader("Content-Type", cover.mime || "image/jpeg");
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.sendFile(cover.filePath, (error) => {
+      if (error && !res.headersSent) {
+        res.status(404).end();
+      }
+    });
+    return;
+  }
+
+  res.sendFile(path.join(ROOT, "assets", "book-thumb.svg"));
 });
 
 // --- Static files ----------------------------------------------------------
@@ -470,6 +497,7 @@ app.listen(PORT, HOST, () => {
   console.log(`Assets dir: ${ASSETS_DIR}`);
   console.log(`DOS dirs: ${dosLibrary.roots.map((root) => root.path).join(", ")}`);
   console.log(`DOS cache dir: ${DOS_CACHE_DIR}`);
+  console.log(`Books dir: ${BOOKS_DIR}`);
 
   // Auto-setup raw DOS zips/folders in the background so their first click is
   // ready immediately; ensureBundle() also converts on demand if needed.
