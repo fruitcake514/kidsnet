@@ -8,6 +8,7 @@
     "start": "node server.js"
   },
   "dependencies": {
+    "adm-zip": "^0.5.18",
     "express": "^4.19.2"
   }
 }

@@ -4,7 +4,8 @@ KidsNet is a **local-only** “kids internet” style hub you can run on a Linux
 The idea: the kid’s browser is only allowed to reach this server, and this server serves safe, offline-friendly content:
 
 - **Learning Library**: links to local OpenZIM content served by your own Kiwix server
-- **Games Zone**: local HTML5 games from the `arcade/` folder
+- **Games Zone**: local HTML5 games from the `arcade/` folder **and** classic DOS games from the `dos/` folder, all as one-click tiles in the same Games tab
+- **Built-in DOS player**: bundled, fully local js-dos runtime (no separate jsDOS container and no internet needed)
 - **Built-in EPUB reader**: opens EPUB links inside the app (via a local proxy to Kiwix)
 
 It’s designed to feel fun and kid-friendly (bubbly colors, big buttons, and a magic-wand cursor) while staying fully offline.
@@ -14,8 +15,9 @@ It’s designed to feel fun and kid-friendly (bubbly colors, big buttons, and a 
 - Simple Node/Express server (`server.js`)
 - Single-page UI (`index.html`, `styles.css`, `app.js`)
 - Local arcade/game folders under `arcade/`
-- Local assets under `assets/` (including the wand cursor and bundled EPUB reader script)
-- Docker setup (`Dockerfile`, `docker-compose.yml`)
+- DOS game drop folder (`dos/`) with automatic `.jsdos` setup (`lib/dos.js`)
+- Local assets under `assets/` (including the wand cursor, bundled EPUB reader script, and bundled js-dos runtime)
+- Docker setup (`Dockerfile`, `docker-compose.yml`) — one container for everything
 
 ## Quick start (local)
 
@@ -49,13 +51,34 @@ Then open: http://127.0.0.1:3131
 - `KIWIX_BASE` (default `http://host.docker.internal:9999` in compose)
 - `ARCADE_DIR` (default `/data/arcade` in compose)
 - `ASSETS_DIR` (default `/data/assets` in compose)
+- `DOS_DIR` (default `/data/dos` in compose) — drop DOS games here
+- `DOS_CACHE_DIR` (default `/data/dos-cache` in compose) — writable cache for auto-generated `.jsdos` bundles
+- `EXODOS_PATH` (optional, `/library/exodos` in compose) — existing eXoDOS/jsDOS library to reuse
+- `DOS_AUTO_SETUP` (default `true`) — set to `false` to only convert on first launch
+- `MAX_GAMES` (default `5000`)
 - `ZIM_CONFIG_PATH` (default `/data/zim-modules.json` in compose)
 
-### Docker volume mappings
+### Docker volume mappings (`docker-compose.yml`)
 
-- `./arcade -> /data/arcade` (HTML5 games)
-- `./assets -> /data/assets` (images, icons, cursor, local vendor scripts)
-- `./zim-modules.json -> /data/zim-modules.json` (OpenZIM module list)
+- `/mnt/pool1/appdata/kidsnet/kidsnet/data -> /data` (read-only; `zim-modules.json`, arcade, assets, dos)
+- `/mnt/pool1/appdata/kidsnet/kidsnet/data/arcade -> /data/arcade` (HTML5 games)
+- `/mnt/pool1/appdata/kidsnet/kidsnet/data/assets -> /data/assets` (extra local images; bundled app assets also load from the image)
+- `/mnt/pool1/appdata/kidsnet/kidsnet/data/dos -> /data/dos` (drop raw DOS zips, folders, or `.jsdos` bundles here)
+- `/mnt/pool1/appdata/kidsnet/kidsnet/data/dos-cache -> /data/dos-cache` (must be writable; auto-generated `.jsdos` bundles)
+- `/mnt/pool1/appdata/kidsnet/jsdos/data -> /library` (read-only; old jsDOS library scanned at `/library/exodos`)
+
+Before starting, make sure the DOS folders exist on the host:
+
+```bash
+mkdir -p /mnt/pool1/appdata/kidsnet/kidsnet/data/dos
+mkdir -p /mnt/pool1/appdata/kidsnet/kidsnet/data/dos-cache
+```
+
+Existing `.jsdos` games in the old jsDOS library (`/library/exodos`) appear in the Games
+tab automatically. The separate `jsdos` service/port is no longer needed.
+
+> The compose file builds from `https://github.com/fruitcake514/kidsnet.git`. After changing
+> files locally, push them first or temporarily set `build.context: .` to build locally.
 
 ## Add learning content (OpenZIM / Kiwix)
 
@@ -98,6 +121,56 @@ Example `game.json`:
 
 KidsNet auto-detects game folders in `arcade/`.
 
+## Add DOS games (no manual conversion!)
+
+Drop a DOS game into the `dos/` folder (or `/data/dos` in Docker). Any of these work:
+
+```text
+dos/
+├── doom.zip              # raw game archive
+├── commander-keen/       # extracted game folder (contains KEEN.EXE, etc.)
+│   ├── KEEN4E.EXE
+│   └── thumb.jpg
+└── digger.jsdos          # already prepared js-dos bundle
+```
+
+- **First run auto-setup**: KidsNet scans the folder, finds startup files
+  (`.bat`, `.exe`, `.com`), creates `.jsdos/dosbox.conf` with sensible launch
+  settings, and caches a ready `.jsdos` bundle in `dos-cache/`.
+- Setup runs automatically in the background on startup. If a game is clicked
+  before it finishes, it is converted on the spot and then launches — no manual
+  pre-conversion step is ever required.
+- **One-click afterwards**: cached bundles are reused on later launches, and
+  HTML5 + DOS games appear as tiles together in the **Games** tab.
+- Games already prepared as `.jsdos` bundles are detected and served directly.
+- Existing eXoDOS/jsDOS libraries can be scanned too by setting
+  `EXODOS_PATH` (e.g. `EXODOS_PATH=/library/exodos`).
+
+### Optional DOS game metadata
+
+For a game folder, drop a `game.json` inside it. For a zip/bundle, put a
+sidecar json next to it with the same base name (e.g. `doom.json` next to
+`doom.zip` or `doom.jsdos`):
+
+```json
+{
+  "title": "My DOS Game",
+  "description": "A fun retro adventure.",
+  "thumbnail": "thumb.jpg",
+  "command": "START.EXE",
+  "workdir": "GAME",
+  "autoexec": ["mount d .", "d:", "START.EXE"]
+}
+```
+
+- `title`, `description`, `thumbnail` are optional (thumbnails should be local
+  `.jpg/.png/.webp/.gif` files; `thumb.jpg` in the folder also works automatically).
+- Auto-detection handles most games; `command` / `workdir` / `autoexec` are an
+  escape hatch if a game needs a specific startup file. `autoexec` lines are
+  appended after the generated mount/cd/command lines.
+- If a zip/folder contains a `dosbox.conf`, its `[autoexec]` hints (`cd`,
+  `imgmount`, `path=`, `set `) are used when generating the bundle config.
+
 ## Offline & “kids-only internet” setup (recommended)
 
 This app is intended to be the *only* place a kid can go. For a real locked-down setup, combine it with OS/network controls:
@@ -109,9 +182,10 @@ This app is intended to be the *only* place a kid can go. For a real locked-down
 
 ### Notes on offline behavior
 
-- The UI uses **no external fonts/CDNs** (EPUB.js is bundled locally in `assets/vendor/`).
-- Thumbnails/images should be stored locally under `assets/` for a fully offline experience.
-- The server sets a restrictive Content-Security-Policy that allows only local resources (and the configured Kiwix origin for embedded content).
+- The UI uses **no external fonts/CDNs** (EPUB.js and js-dos are bundled locally in `assets/vendor/`).
+- Thumbnails/images should be stored locally under `assets/` (or in the game folders) for a fully offline experience.
+- The server sets a restrictive Content-Security-Policy that allows only local resources (and the configured Kiwix origin for embedded content). The relaxed js-dos WASM policy is scoped to `/dos.html` only.
+- js-dos makes no network calls to dos.zone: its sidebar/social/networking UI is disabled and the runtime assets are served locally from `/assets/vendor/jsdos-v7/`.
 
 ## Project structure
 
@@ -120,14 +194,23 @@ This app is intended to be the *only* place a kid can go. For a real locked-down
 ├── app.js              # Frontend logic (tabs, cards, modal, EPUB reader)
 ├── index.html          # Main UI
 ├── styles.css          # Kid-friendly theme + wand cursor
-├── server.js           # Express server + /api/library + /api/epub proxy
+├── server.js           # Express server + /api/library + /api/epub + DOS APIs
+├── lib/dos.js          # DOS game discovery + automatic .jsdos setup/cache
+├── dos.html            # Standalone DOS player page (iframe target)
+├── dos-player.js       # js-dos launcher for the DOS player page
+├── dos-player.css      # DOS player page styling
 ├── zim-modules.json    # Learning module config (Kiwix links)
 ├── arcade/             # Local HTML5 games (one folder per game)
-└── assets/             # Local images, icons, cursor, vendor scripts
+├── dos/                # Drop raw DOS games here (zips, folders, .jsdos)
+├── dos-cache/          # Auto-generated .jsdos bundles (runtime, writable)
+└── assets/             # Local images, icons, cursor, vendor scripts (EPUB.js, js-dos)
 ```
 
 ## Development notes
 
-- `GET /api/library` returns the configured ZIM modules and discovered arcade games.
+- `GET /api/library` returns the configured ZIM modules, discovered arcade games, and discovered DOS games.
+- `GET /api/dos/launch?id=...` prepares (if needed) and returns the local `.jsdos` bundle URL for a DOS game.
+- `GET /api/dos/bundle/:id` streams the local `.jsdos` bundle to the browser player.
+- `GET /api/dos/thumb/:id` serves a DOS game's local thumbnail (or a built-in DOS fallback tile).
 - `GET /api/epub?url=...` proxies EPUB files **only** from the configured Kiwix origin.
 - The app is meant for trusted LAN/local use; still, avoid exposing it directly to the public internet.

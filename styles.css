@@ -566,6 +566,22 @@ h1 {
   border-color: #ffe28a;
 }
 
+.module-card[data-kind="dos"] {
+  background: #f4f0ff;
+}
+
+.module-card[data-kind="dos"] .module-category-tag {
+  background: #ede5ff;
+  color: #5b3fa8;
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+.module-card[data-kind="dos"] .play-badge {
+  background: #ffe0f0;
+  color: #a12a6b;
+  border-color: #ffc2de;
+}
+
 /* Games grid tweaks */
 .games-grid {
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));

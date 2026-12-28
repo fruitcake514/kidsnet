@@ -29,6 +29,7 @@
   const state = {
     libraryModules: [],
     html5Games: [],
+    dosGames: [],
     activeCategory: "All",
     activeTab: "learn",
     currentFrameUrl: "",
@@ -58,6 +59,7 @@
   function fallbackThumb(kind) {
     // Local SVG fallbacks so the app stays pretty even with missing thumbs
     if (kind === "html5") return "/assets/games-thumb.svg";
+    if (kind === "dos") return "/assets/dos-thumb.svg";
     return "/assets/learning-thumb.svg";
   }
 
@@ -208,14 +210,20 @@
 
   function moduleCard(item) {
     const kind = item.kind || "zim";
-    const category = kind === "html5" ? "Games" : categoryFor(item);
+    const isGame = kind === "html5" || kind === "dos";
+    const category = isGame ? "Games" : categoryFor(item);
     const title = escapeHtml(item.title || "Untitled");
-    const desc = escapeHtml(item.description || (kind === "html5" ? "A fun local game." : "A fun learning activity."));
+    const defaultDesc = kind === "html5"
+      ? "A fun local game."
+      : kind === "dos"
+        ? "A classic DOS game played right here."
+        : "A fun learning activity.";
+    const desc = escapeHtml(item.description || defaultDesc);
     const thumb = escapeHtml(item.thumbnail || categoryThumb(category) || fallbackThumb(kind));
     const fallback = escapeHtml(fallbackThumb(kind));
     const url = escapeHtml(item.url || "");
-    const badge = kind === "html5" ? "Play ▶" : "Open ✨";
-    const tag = escapeHtml(category);
+    const badge = kind === "html5" ? "Play ▶" : kind === "dos" ? "Play DOS ▶" : "Open ✨";
+    const tag = escapeHtml(kind === "dos" ? "DOS Game" : category);
 
     return `
       <button
@@ -223,10 +231,10 @@
         type="button"
         data-id="${escapeHtml(item.id)}"
         data-kind="${escapeHtml(kind)}"
-        data-category="${tag}"
+        data-category="${escapeHtml(category)}"
         data-url="${url}"
         data-title="${title}"
-        aria-label="${kind === "html5" ? "Play" : "Open"} ${title}">
+        aria-label="${isGame ? "Play" : "Open"} ${title}">
         <div class="module-thumb-wrap">
           <img class="module-thumb" src="${thumb}" alt="" loading="lazy" data-fallback="${fallback}">
         </div>
@@ -264,12 +272,13 @@
   }
 
   function renderGames() {
-    const games = state.html5Games;
+    const games = [...state.html5Games, ...state.dosGames]
+      .sort((a, b) => String(a.title || "").localeCompare(String(b.title || ""), undefined, { sensitivity: "base" }));
     if (!games.length) {
       els.html5Grid.innerHTML = emptyState(
         "🎲",
         "No games yet",
-        "Add a game folder inside /arcade with an index.html to see it here."
+        "Add HTML5 games to /arcade or drop DOS games into /dos (zips, folders, or .jsdos bundles)."
       );
       return;
     }
@@ -316,11 +325,16 @@
 
     const id = card.dataset.id;
     const kind = card.dataset.kind;
-    const list = kind === "html5" ? state.html5Games : state.libraryModules;
+    const list = kind === "html5"
+      ? state.html5Games
+      : kind === "dos"
+        ? state.dosGames
+        : state.libraryModules;
     const item = list.find((entry) => entry.id === id);
     if (!item) return;
 
-    const label = kind === "html5" ? `Playing: ${item.title}` : `Reading: ${item.title}`;
+    const isGame = kind === "html5" || kind === "dos";
+    const label = isGame ? `Playing: ${item.title}` : `Reading: ${item.title}`;
     openFrame(label, item.url);
   }
 
@@ -447,6 +461,17 @@
     };
   }
 
+  function normalizeDosGame(item, index) {
+    return {
+      id: item.id || `dos-${index}`,
+      kind: "dos",
+      title: item.title || "DOS Game",
+      description: item.description || "Classic DOS game",
+      thumbnail: item.thumbnail || "",
+      url: item.url || ""
+    };
+  }
+
   async function boot() {
     wireEvents();
     renderLibrary(); // initial placeholder state
@@ -461,9 +486,11 @@
 
       const zimModules = Array.isArray(payload.zimModules) ? payload.zimModules : [];
       const html5Games = Array.isArray(payload.html5Games) ? payload.html5Games : [];
+      const dosGames = Array.isArray(payload.dosGames) ? payload.dosGames : [];
 
       state.libraryModules = zimModules.map(normalizeModule);
       state.html5Games = html5Games.map(normalizeGame);
+      state.dosGames = dosGames.map(normalizeDosGame);
 
       renderLibrary();
       renderGames();

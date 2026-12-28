@@ -1,24 +1,28 @@
 services:
   kidsnet:
     build:
-      context: .
+      context: https://github.com/fruitcake514/kidsnet.git
     container_name: kidsnet
-    restart: unless-stopped
-    ports:
-      - "3131:3131"
     environment:
-      NODE_ENV: "production"
-      HOST: "0.0.0.0"
-      PORT: "3131"
-      # Point this at your local Kiwix server.
-      # If Kiwix runs on the host machine, use: http://host.docker.internal:9999
-      KIWIX_BASE: "http://host.docker.internal:9999"
-      ARCADE_DIR: "/data/arcade"
-      ASSETS_DIR: "/data/assets"
-      ZIM_CONFIG_PATH: "/data/zim-modules.json"
+      ARCADE_DIR: /data/arcade
+      ASSETS_DIR: /data/assets
+      DOS_AUTO_SETUP: 'true'
+      DOS_CACHE_DIR: /data/dos-cache
+      DOS_DIR: /data/dos
+      EXODOS_PATH: /library/exodos
+      HOST: 0.0.0.0
+      KIWIX_BASE: http://192.168.1.5:9999
+      MAX_GAMES: '5000'
+      NODE_ENV: production
+      PORT: '3131'
+      ZIM_CONFIG_PATH: /data/zim-modules.json
+    ports:
+      - '3131:3131'
+    restart: unless-stopped
     volumes:
-      - ./arcade:/data/arcade:ro
-      - ./assets:/data/assets:ro
-      - ./zim-modules.json:/data/zim-modules.json:ro
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - /mnt/pool1/appdata/kidsnet/kidsnet/data:/data:ro
+      - /mnt/pool1/appdata/kidsnet/kidsnet/data/arcade:/data/arcade:ro
+      - /mnt/pool1/appdata/kidsnet/kidsnet/data/assets:/data/assets:ro
+      - /mnt/pool1/appdata/kidsnet/kidsnet/data/dos:/data/dos:ro
+      - /mnt/pool1/appdata/kidsnet/kidsnet/data/dos-cache:/data/dos-cache
+      - /mnt/pool1/appdata/kidsnet/jsdos/data:/library:ro

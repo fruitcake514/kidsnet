@@ -2,6 +2,8 @@
  * KidsNet server
  * - Serves the KidsNet UI
  * - Serves local HTML5 games from /arcade
+ * - Discovers DOS games (raw zips/folders or .jsdos bundles) and auto-sets
+ *   them up for in-browser play with the bundled js-dos runtime
  * - Exposes a small library API based on zim-modules.json
  * - Proxies EPUB files from the configured Kiwix origin so they open inline
  *
@@ -10,6 +12,7 @@
 const fs = require("fs");
 const path = require("path");
 const express = require("express");
+const { createDosLibrary } = require("./lib/dos");
 
 const app = express();
 
@@ -21,6 +24,23 @@ const ROOT = __dirname;
 const ARCADE_DIR = process.env.ARCADE_DIR || path.join(ROOT, "arcade");
 const ASSETS_DIR = process.env.ASSETS_DIR || path.join(ROOT, "assets");
 const ZIM_CONFIG_PATH = process.env.ZIM_CONFIG_PATH || path.join(ROOT, "zim-modules.json");
+const DOS_DIR = process.env.DOS_DIR || path.join(ROOT, "dos");
+const EXODOS_PATH = process.env.EXODOS_PATH || "";
+const DOS_CACHE_DIR = process.env.DOS_CACHE_DIR || path.join(ROOT, "dos-cache");
+const DOS_MAX_GAMES = Number.parseInt(process.env.MAX_GAMES || "5000", 10) || 5000;
+
+const DOS_ROOTS = [{ key: "dos", path: DOS_DIR }];
+if (EXODOS_PATH) {
+  // Existing eXoDOS/jsDOS libraries hold prepared .jsdos bundles; scan only
+  // those so support zips/files inside them are not misreported as games.
+  DOS_ROOTS.push({ key: "exodos", path: EXODOS_PATH, bundlesOnly: true });
+}
+
+const dosLibrary = createDosLibrary({
+  dirs: DOS_ROOTS,
+  cacheDir: DOS_CACHE_DIR,
+  maxGames: DOS_MAX_GAMES
+});
 
 let KIWIX_ORIGIN = null;
 try {
@@ -168,6 +188,15 @@ app.use((req, res, next) => {
   const connectSources = ["'self'"];
   if (KIWIX_ORIGIN) connectSources.push(KIWIX_ORIGIN);
 
+  // The standalone DOS player page embeds the local js-dos runtime, which
+  // compiles WebAssembly and evaluates its local emulator module. Keep the
+  // relaxed policy scoped to /dos.html only; the main KidsNet UI stays strict.
+  const isDosPlayerPage = req.path === "/dos.html" || req.path === "/dos";
+  const scriptSources = ["'self'"];
+  if (isDosPlayerPage) {
+    scriptSources.push("'unsafe-eval'", "'wasm-unsafe-eval'");
+  }
+
   // NOTE: We allow 'unsafe-inline' in style-src? not needed. Keep tight.
   // EPUB.js is served locally. No external fonts/scripts required.
   const csp = [
@@ -180,7 +209,8 @@ app.use((req, res, next) => {
     "media-src 'self' data: blob:",
     "font-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
-    "script-src 'self'",
+    `script-src ${scriptSources.join(" ")}`,
+    "worker-src 'self' blob:",
     `connect-src ${connectSources.join(" ")}`,
     "form-action 'self'"
   ].join("; ");
@@ -203,10 +233,100 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.get("/api/library", (_req, res) => {
+  let dosGames = [];
+  try {
+    dosGames = dosLibrary.listGames(true);
+  } catch (error) {
+    console.error("[kidsnet] Could not scan DOS library:", error);
+  }
+
   res.json({
     html5Games: buildHtml5Games(),
+    dosGames,
     zimModules: buildZimModules()
   });
+});
+
+// --- DOS games -------------------------------------------------------------
+
+app.get("/api/dos/games", (_req, res) => {
+  try {
+    const games = dosLibrary.listGames(true);
+    res.json({ total: games.length, games });
+  } catch (error) {
+    console.error("[kidsnet] Could not scan DOS library:", error);
+    res.status(500).json({ error: "Could not scan DOS games" });
+  }
+});
+
+app.get("/api/dos/launch", async (req, res) => {
+  const id = String(req.query.id || "");
+  const game = dosLibrary.getInternalGame(id, true);
+  if (!game) {
+    res.status(404).json({ error: "DOS game not found" });
+    return;
+  }
+
+  try {
+    await dosLibrary.ensureBundle(game);
+    res.json({
+      id: game.id,
+      title: game.title,
+      bundle: `/api/dos/bundle/${encodeURIComponent(game.id)}`
+    });
+  } catch (error) {
+    console.error(`[kidsnet] Could not prepare DOS game "${game.title}":`, error);
+    res.status(422).json({
+      error: error && error.message ? error.message : "Could not set up this DOS game"
+    });
+  }
+});
+
+app.get("/api/dos/bundle/:id", async (req, res) => {
+  const id = String(req.params.id || "");
+  const game = dosLibrary.getInternalGame(id, true);
+  if (!game) {
+    res.status(404).end();
+    return;
+  }
+
+  try {
+    const bundlePath = await dosLibrary.ensureBundle(game);
+    res.setHeader("Content-Type", "application/octet-stream");
+    res.setHeader("Cache-Control", "no-store");
+    res.sendFile(bundlePath, (error) => {
+      if (error && !res.headersSent) {
+        res.status(404).end();
+      }
+    });
+  } catch (error) {
+    console.error(`[kidsnet] Could not serve DOS bundle "${game.title}":`, error);
+    res.status(422).json({
+      error: error && error.message ? error.message : "Could not set up this DOS game"
+    });
+  }
+});
+
+app.get("/api/dos/thumb/:id", (req, res) => {
+  const id = String(req.params.id || "");
+  const game = dosLibrary.getInternalGame(id);
+  if (!game) {
+    res.status(404).end();
+    return;
+  }
+
+  const thumbPath = dosLibrary.getThumbnailPath(game);
+  if (thumbPath) {
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.sendFile(thumbPath, (error) => {
+      if (error && !res.headersSent) {
+        res.status(404).end();
+      }
+    });
+    return;
+  }
+
+  res.sendFile(path.join(ROOT, "assets", "dos-thumb.svg"));
 });
 
 app.get("/api/epub", async (req, res) => {
@@ -287,30 +407,48 @@ app.use("/arcade", express.static(ARCADE_DIR, {
   }
 }));
 
-app.use("/assets", express.static(ASSETS_DIR, {
+// Serve assets bundled with the app first (new offline UI assets, bundled
+// EPUB.js and js-dos runtime always work), then fall back to ASSETS_DIR for
+// any extra local images/art mounted by the host.
+const assetStaticOptions = {
   fallthrough: true,
   redirect: false,
   dotfiles: "ignore",
   setHeaders: (res, filePath) => {
-    if (/\.(?:png|jpg|jpeg|gif|webp|svg|js|css)$/i.test(filePath)) {
+    if (/\.(?:png|jpg|jpeg|gif|webp|svg|js|css|wasm)$/i.test(filePath)) {
       res.setHeader("Cache-Control", "public, max-age=3600");
     }
   }
-}));
+};
 
-// Main app static files (index, styles, app.js). No dotfiles.
-app.use(express.static(ROOT, {
-  fallthrough: true,
-  redirect: false,
-  dotfiles: "ignore",
-  index: "index.html",
-  extensions: ["html"],
-  setHeaders: (res, filePath) => {
-    if (filePath.endsWith("index.html")) {
-      res.setHeader("Cache-Control", "no-store");
-    }
+app.use("/assets", express.static(path.join(ROOT, "assets"), assetStaticOptions));
+app.use("/assets", express.static(ASSETS_DIR, assetStaticOptions));
+
+// Main app files. Serve only the public UI files from the repo root so
+// server code, configs, node_modules, and dropped DOS files are never
+// exposed as static downloads.
+const PUBLIC_APP_FILES = new Set([
+  "index.html",
+  "styles.css",
+  "app.js",
+  "dos.html",
+  "dos-player.css",
+  "dos-player.js"
+]);
+
+app.get(["/", "/index.html"], (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.sendFile(path.join(ROOT, "index.html"));
+});
+
+app.get("/:file", (req, res, next) => {
+  const file = req.params.file;
+  if (!PUBLIC_APP_FILES.has(file)) {
+    next();
+    return;
   }
-}));
+  res.sendFile(path.join(ROOT, file));
+});
 
 // Friendly fallback for unknown routes (SPA-ish single page)
 app.get("*", (req, res, next) => {
@@ -330,4 +468,32 @@ app.listen(PORT, HOST, () => {
   console.log(`Kiwix base: ${KIWIX_BASE}`);
   console.log(`Arcade dir: ${ARCADE_DIR}`);
   console.log(`Assets dir: ${ASSETS_DIR}`);
+  console.log(`DOS dirs: ${dosLibrary.roots.map((root) => root.path).join(", ")}`);
+  console.log(`DOS cache dir: ${DOS_CACHE_DIR}`);
+
+  // Auto-setup raw DOS zips/folders in the background so their first click is
+  // ready immediately; ensureBundle() also converts on demand if needed.
+  const autoSetup = String(process.env.DOS_AUTO_SETUP || "true").toLowerCase() !== "false";
+  if (autoSetup) {
+    setImmediate(() => {
+      dosLibrary
+        .warmUp(({ completed, total, game, failed }) => {
+          if (completed === total || completed % 10 === 0) {
+            console.log(
+              `[kidsnet] DOS auto-setup ${completed}/${total}` +
+              (failed ? ` (${failed} failed)` : "") +
+              (game ? ` — last: ${game.title}` : "")
+            );
+          }
+        })
+        .then(({ total, failed }) => {
+          if (total > 0) {
+            console.log(`[kidsnet] DOS auto-setup finished: ${total - failed}/${total} ready`);
+          }
+        })
+        .catch((error) => {
+          console.warn("[kidsnet] DOS auto-setup error:", error.message);
+        });
+    });
+  }
 });
