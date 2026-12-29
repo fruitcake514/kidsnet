@@ -4,7 +4,7 @@
  * - Serves local HTML5 games from /arcade
  * - Discovers DOS games (raw zips/folders or .jsdos bundles) and auto-sets
  *   them up for in-browser play with the bundled js-dos runtime
- * - Exposes a small library API based on zim-modules.json
+ * - Discovers Learning Library ZIM modules from the Kiwix Atom/OPDS catalog
  * - Discovers local EPUB, EPUB3 read-along, and PDF books from /books
  *
  * Designed for fully-offline / LAN use on a trusted network.
@@ -14,6 +14,7 @@ const path = require("path");
 const express = require("express");
 const { createDosLibrary } = require("./lib/dos");
 const { createBookLibrary } = require("./lib/books");
+const { createKiwixCatalog } = require("./lib/kiwix");
 
 const app = express();
 
@@ -24,7 +25,9 @@ const KIWIX_BASE = (process.env.KIWIX_BASE || "http://127.0.0.1:9999").replace(/
 const ROOT = __dirname;
 const ARCADE_DIR = process.env.ARCADE_DIR || path.join(ROOT, "arcade");
 const ASSETS_DIR = process.env.ASSETS_DIR || path.join(ROOT, "assets");
-const ZIM_CONFIG_PATH = process.env.ZIM_CONFIG_PATH || path.join(ROOT, "zim-modules.json");
+const KIWIX_CATALOG_URL = process.env.KIWIX_CATALOG_URL || "";
+const KIWIX_CATALOG_TTL_MS = Number.parseInt(process.env.KIWIX_CATALOG_TTL_MS || "5000", 10);
+const KIWIX_CATALOG_TIMEOUT_MS = Number.parseInt(process.env.KIWIX_CATALOG_TIMEOUT_MS || "5000", 10);
 const DOS_DIR = process.env.DOS_DIR || path.join(ROOT, "dos");
 const EXODOS_PATH = process.env.EXODOS_PATH || "";
 const DOS_CACHE_DIR = process.env.DOS_CACHE_DIR || path.join(ROOT, "dos-cache");
@@ -48,6 +51,13 @@ const dosLibrary = createDosLibrary({
 const bookLibrary = createBookLibrary({
   dirs: [{ key: "books", path: BOOKS_DIR }],
   maxBooks: MAX_BOOKS
+});
+
+const kiwixCatalog = createKiwixCatalog({
+  baseUrl: KIWIX_BASE,
+  catalogUrl: KIWIX_CATALOG_URL,
+  cacheTtlMs: Number.isFinite(KIWIX_CATALOG_TTL_MS) && KIWIX_CATALOG_TTL_MS >= 0 ? KIWIX_CATALOG_TTL_MS : 5000,
+  timeoutMs: Number.isFinite(KIWIX_CATALOG_TIMEOUT_MS) && KIWIX_CATALOG_TIMEOUT_MS > 0 ? KIWIX_CATALOG_TIMEOUT_MS : 5000
 });
 
 let KIWIX_ORIGIN = null;
@@ -145,38 +155,6 @@ function buildHtml5Games() {
     .filter(Boolean);
 }
 
-function normalizeKiwixPath(value) {
-  const raw = typeof value === "string" ? value.trim() : "";
-  if (!raw) return "";
-  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
-  // Accept "/content/..." or "content/..." or "/viewer#..."
-  return raw.startsWith("/") ? raw : `/${raw}`;
-}
-
-function buildZimModules() {
-  const configured = safeReadJson(ZIM_CONFIG_PATH, []);
-  if (!Array.isArray(configured)) return [];
-
-  return configured
-    .filter((item) => item && typeof item === "object" && item.title && item.path)
-    .map((item, index) => {
-      const modulePath = normalizeKiwixPath(item.path);
-      const url = modulePath.startsWith("http://") || modulePath.startsWith("https://")
-        ? modulePath
-        : `${KIWIX_BASE}${modulePath}`;
-
-      return {
-        id: `zim-${index}`,
-        kind: "zim",
-        title: String(item.title),
-        category: item.category ? String(item.category) : "General",
-        description: item.description ? String(item.description) : "OpenZIM learning module",
-        thumbnail: item.thumbnail ? String(item.thumbnail) : "/assets/learning-thumb.svg",
-        url
-      };
-    });
-}
-
 // --- Security / headers ----------------------------------------------------
 // This is meant to run as the only reachable server on a kid's computer.
 // We still set conservative headers for defense in depth.
@@ -200,6 +178,10 @@ app.use((req, res, next) => {
   const connectSources = ["'self'"];
   if (KIWIX_ORIGIN) connectSources.push(KIWIX_ORIGIN);
 
+  // Catalog thumbnails are served by the local Kiwix server.
+  const imgSources = ["'self'", "data:", "blob:"];
+  if (KIWIX_ORIGIN) imgSources.push(KIWIX_ORIGIN);
+
   // The standalone DOS player page embeds the local js-dos runtime, which
   // compiles WebAssembly and evaluates its local emulator module. Keep the
   // relaxed policy scoped to /dos.html only; the main KidsNet UI stays strict.
@@ -218,7 +200,7 @@ app.use((req, res, next) => {
     "object-src 'none'",
     "frame-ancestors 'self'",
     `frame-src ${frameSources.join(" ")}`,
-    "img-src 'self' data: blob:",
+    `img-src ${imgSources.join(" ")}`,
     "media-src 'self' data: blob:",
     "font-src 'self' data: blob:",
     "style-src 'self' 'unsafe-inline' blob:",
@@ -245,7 +227,7 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
-app.get("/api/library", (_req, res) => {
+app.get("/api/library", async (_req, res) => {
   let dosGames = [];
   try {
     dosGames = dosLibrary.listGames(true);
@@ -260,11 +242,18 @@ app.get("/api/library", (_req, res) => {
     console.error("[kidsnet] Could not scan books library:", error);
   }
 
+  let zimModules = [];
+  try {
+    zimModules = await kiwixCatalog.getModules();
+  } catch (error) {
+    console.error("[kidsnet] Could not load Kiwix catalog:", error);
+  }
+
   res.json({
     html5Games: buildHtml5Games(),
     dosGames,
     books,
-    zimModules: buildZimModules()
+    zimModules
   });
 });
 
@@ -493,6 +482,7 @@ app.use((err, _req, res, _next) => {
 app.listen(PORT, HOST, () => {
   console.log(`KidsNet running on http://${HOST}:${PORT}`);
   console.log(`Kiwix base: ${KIWIX_BASE}`);
+  console.log(`Kiwix catalog: ${kiwixCatalog.catalogUrl || "(disabled)"}`);
   console.log(`Arcade dir: ${ARCADE_DIR}`);
   console.log(`Assets dir: ${ASSETS_DIR}`);
   console.log(`DOS dirs: ${dosLibrary.roots.map((root) => root.path).join(", ")}`);
